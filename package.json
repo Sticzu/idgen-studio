@@ -1,0 +1,51 @@
+{
+  "name": "idgen-studio",
+  "version": "0.3.0",
+  "author": "IDGen Studio",
+  "main": "main-electron.js",
+  "scripts": {
+    "start": "electron .",
+    "serve": "node server.js",
+    "engine": "node engine.js",
+    "test": "node --test tests/*.test.js",
+    "dist:win": "electron-builder --win portable --x64"
+  },
+  "build": {
+    "appId": "pl.everparty.idgen",
+    "productName": "IDGen-Studio",
+    "electronVersion": "33.2.1",
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "portable",
+      "icon": "img/icon.png"
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-portable.exe"
+    },
+    "files": [
+      "**/*",
+      "!tests/**/*",
+      "!*.md",
+      "!shell.nix",
+      "!dist/**/*",
+      "!tmp/**/*"
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "**/node_modules/@napi-rs/**/*"
+    ]
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.1.0",
+    "pdfkit": "^0.20.2",
+    "pngjs": "7.0.0"
+  },
+  "optionalDependencies": {
+    "@napi-rs/canvas-win32-x64-msvc": "^1.1.0"
+  },
+  "devDependencies": {
+    "electron-builder": "^26.18.0"
+  }
+}

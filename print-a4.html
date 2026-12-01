@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edytor Arkusza A4 — IDGen Studio v0.3.0</title>
+    <style id="printStyles">
+        @page { 
+            size: A4 portrait; 
+            margin: 0; 
+        }
+    </style>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        /* Style druku - ukrywa paski narzędzi, drukuje same arkusze A4 */
+        @media print {
+            html, body { 
+                margin: 0 !important; 
+                padding: 0 !important; 
+                background: white !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print, 
+            .toolbar, 
+            .source-bar,
+            .loading-overlay,
+            .page-number { 
+                display: none !important; 
+                visibility: hidden !important;
+                height: 0 !important;
+                width: 0 !important;
+                overflow: hidden !important;
+            }
+            .pages-container { 
+                padding: 0 !important; 
+                margin: 0 !important; 
+                background: white !important; 
+                gap: 0 !important;
+            }
+            .page { 
+                page-break-after: always; 
+                page-break-inside: avoid; 
+                box-shadow: none !important; 
+                margin: 0 !important; 
+                border: none !important;
+            }
+            .page:last-child { 
+                page-break-after: auto; 
+            }
+            .crop-mark {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+        
+        body { 
+            font-family: Arial, -apple-system, sans-serif; 
+            background: #0b0f19; 
+            color: #f8fafc;
+            min-height: 100vh;
+        }
+
+        body.landscape .page {
+            width: 297mm !important;
+            height: 210mm !important;
+        }
+        
+        /* Pasek narzędzi edytora A4 */
+        .toolbar {
+            position: fixed; 
+            top: 0; 
+            left: 0; 
+            right: 0;
+            background: #0f172a; 
+            color: white;
+            padding: 8px 16px; 
+            display: flex; 
+            align-items: center; 
+            gap: 10px;
+            z-index: 1000; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+            flex-wrap: wrap;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .toolbar h1 { 
+            font-size: 1rem; 
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .toolbar-group { 
+            display: flex; 
+            align-items: center; 
+            gap: 6px; 
+        }
+
+        .toolbar-divider { 
+            width: 1px; 
+            height: 24px; 
+            background: #334155; 
+        }
+
+        .toolbar button, .toolbar select {
+            padding: 6px 12px; 
+            border: none; 
+            border-radius: 6px;
+            cursor: pointer; 
+            font-size: 0.8rem; 
+            font-weight: 600;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .toolbar select { 
+            background: #1e293b; 
+            color: white; 
+            border: 1px solid #334155;
+        }
+
+        .toolbar label { 
+            font-size: 0.8rem; 
+            color: #94a3b8; 
+            font-weight: 500;
+        }
+
+        .toolbar input[type="number"] {
+            width: 55px; 
+            padding: 5px 6px; 
+            border: 1px solid #334155; 
+            border-radius: 4px;
+            background: #1e293b; 
+            color: white; 
+            font-size: 0.85rem;
+        }
+
+        .btn-primary { background: #6366f1; color: white; }
+        .btn-primary:hover { background: #4f46e5; }
+        
+        .btn-engine-pdf { 
+            background: linear-gradient(135deg, #8b5cf6, #ec4899); 
+            color: white; 
+            box-shadow: 0 2px 8px rgba(139, 92, 246, 0.4);
+        }
+        .btn-engine-pdf:hover { 
+            filter: brightness(1.1); 
+            transform: translateY(-1px);
+        }
+
+        .btn-success { background: #10b981; color: white; }
+        .btn-success:hover { background: #059669; }
+
+        .btn-warning { background: #f59e0b; color: #000; font-weight: 700; }
+        .btn-warning:hover { background: #d97706; }
+
+        .btn-secondary { background: #334155; color: white; }
+        .btn-secondary:hover { background: #475569; }
+
+        button:disabled, input:disabled, select:disabled { 
+            opacity: 0.45; 
+            cursor: not-allowed; 
+            transform: none !important;
+        }
+
+        .stats-box {
+            background: #1e293b; 
+            padding: 4px 10px; 
+            border-radius: 6px;
+            font-size: 0.75rem; 
+            display: flex; 
+            gap: 12px; 
+            align-items: center;
+            border: 1px solid #334155;
+        }
+
+        .stats-box .stat { display: flex; flex-direction: column; align-items: center; }
+        .stats-box .stat-value { font-weight: bold; font-size: 0.95rem; color: #38bdf8; font-family: monospace; }
+        .stats-box .stat-label { font-size: 0.65rem; color: #94a3b8; text-transform: uppercase; }
+
+        .source-bar {
+            position: fixed;
+            top: 48px;
+            left: 0;
+            right: 0;
+            background: #090e17;
+            padding: 5px 16px;
+            font-size: 0.75rem;
+            color: #94a3b8;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 999;
+        }
+
+        /* Kontener na fizyczne arkusze stron A4 */
+        .pages-container { 
+            padding: 96px 20px 40px; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            gap: 30px; 
+        }
+
+        .page { 
+            width: 210mm; 
+            height: 297mm; 
+            background: white; 
+            box-shadow: 0 10px 40px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.1); 
+            position: relative; 
+            overflow: hidden; 
+        }
+
+        .page-number { 
+            position: absolute; 
+            bottom: 4mm; 
+            left: 0; 
+            right: 0; 
+            text-align: center; 
+            font-size: 8pt; 
+            color: #888; 
+            font-family: monospace;
+        }
+
+        .id-cell { 
+            position: absolute; 
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #ffffff;
+            cursor: pointer;
+            transition: outline 0.15s;
+        }
+
+        .id-cell:hover {
+            outline: 2px solid #06b6d4;
+        }
+
+        .id-cell img { 
+            width: 100%; 
+            height: 100%; 
+            object-fit: cover;
+            display: block;
+        }
+
+        .crop-mark { 
+            position: absolute; 
+            background: #999; 
+            pointer-events: none;
+        }
+        .crop-mark.horizontal { width: 3mm; height: 0.2mm; }
+        .crop-mark.vertical { width: 0.2mm; height: 3mm; }
+
+        .checkbox-label { 
+            display: flex; 
+            align-items: center; 
+            gap: 4px; 
+            cursor: pointer; 
+            font-size: 0.8rem;
+            color: #cbd5e1;
+        }
+        .checkbox-label input { accent-color: #6366f1; }
+
+        /* Nowoczesna nakładka ładowania z animowanym kółkiem */
+        .loading-overlay {
+            position: fixed; 
+            inset: 0;
+            background: rgba(11, 15, 25, 0.96); 
+            backdrop-filter: blur(14px);
+            display: flex; 
+            flex-direction: column;
+            align-items: center; 
+            justify-content: center; 
+            z-index: 2000; 
+            color: white;
+            opacity: 1;
+            visibility: visible;
+            pointer-events: all;
+            transition: opacity 0.15s ease, visibility 0.15s ease;
+        }
+        .loading-overlay.hidden { 
+            opacity: 0 !important;
+            pointer-events: none !important;
+            visibility: hidden !important;
+        }
+        
+        .spinner-wrapper {
+            position: relative;
+            width: 80px;
+            height: 80px;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .loading-spinner {
+            width: 80px; 
+            height: 80px; 
+            border: 4px solid rgba(139, 92, 246, 0.15);
+            border-top: 4px solid #8b5cf6;
+            border-right: 4px solid #ec4899; 
+            border-bottom: 4px solid #06b6d4;
+            border-radius: 50%;
+            animation: spinA4 0.9s cubic-bezier(0.5, 0, 0.5, 1) infinite; 
+            box-shadow: 0 0 30px rgba(139, 92, 246, 0.4);
+        }
+        .spinner-pulse {
+            position: absolute;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.3), rgba(236, 72, 153, 0.3));
+            animation: pulseA4 1.4s ease-in-out infinite alternate;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+        }
+        @keyframes spinA4 { to { transform: rotate(360deg); } }
+        @keyframes pulseA4 { 
+            0% { transform: scale(0.85); opacity: 0.5; }
+            100% { transform: scale(1.18); opacity: 1; filter: drop-shadow(0 0 12px #8b5cf6); }
+        }
+        
+        .loading-text { 
+            font-size: 1.3rem; 
+            font-weight: 700; 
+            margin-bottom: 6px; 
+            background: linear-gradient(90deg, #ffffff, #cbd5e1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.02em;
+        }
+        .loading-details { 
+            font-size: 0.9rem; 
+            color: #94a3b8; 
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .loading-progress { 
+            width: 320px; 
+            height: 8px; 
+            background: rgba(30, 41, 59, 0.8); 
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 999px; 
+            overflow: hidden; 
+            margin-top: 18px; 
+            position: relative;
+        }
+        .loading-progress-fill { 
+            height: 100%; 
+            background: linear-gradient(90deg, #8b5cf6, #ec4899, #06b6d4); 
+            background-size: 200% 100%;
+            animation: shimmerA4 2s linear infinite;
+            width: 45%; 
+            border-radius: 999px;
+            transition: width 0.3s ease; 
+        }
+        @keyframes shimmerA4 {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Górny pasek narzędzi (Toolbar) -->
+    <div class="toolbar no-print">
+        <h1>🖨️ Edytor Arkusza A4</h1>
+        
+        <div class="toolbar-divider"></div>
+        
+        <button class="btn-warning" id="autoOptimizeBtn" title="Automatycznie wybierz orientację mieszczącą najwięcej identyfikatorów">
+            ⚡ Auto-optymalizacja
+        </button>
+        
+        <div class="toolbar-group">
+            <label for="orientationSelect">Orientacja:</label>
+            <select id="orientationSelect">
+                <option value="portrait">Pionowa (Portrait)</option>
+                <option value="landscape">Pozioma (Landscape)</option>
+            </select>
+        </div>
+        
+        <div class="toolbar-group">
+            <label for="bleedInput">Spady:</label>
+            <input type="number" id="bleedInput" value="0" min="0" max="20" step="1"> mm
+        </div>
+        
+        <div class="toolbar-group">
+            <label for="marginInput">Marginesy:</label>
+            <input type="number" id="marginInput" value="5" min="0" max="30" step="1"> mm
+        </div>
+        
+        <div class="toolbar-group">
+            <label for="gapInput">Odstęp:</label>
+            <input type="number" id="gapInput" value="2" min="0" max="20" step="1"> mm
+        </div>
+        
+        <div class="toolbar-group">
+            <label class="checkbox-label">
+                <input type="checkbox" id="showCropMarks" checked>
+                Znaczniki
+            </label>
+        </div>
+        
+        <div class="toolbar-group">
+            <label for="blanksInput">Blanki:</label>
+            <input type="number" id="blanksInput" value="0" min="0" max="100" step="1" title="Puste identyfikatory do ręcznego wpisania">
+        </div>
+        
+        <div class="toolbar-divider"></div>
+        
+        <div class="stats-box">
+            <div class="stat">
+                <span class="stat-value" id="statIdsPerPage">-</span>
+                <span class="stat-label">ID / Stronę</span>
+            </div>
+            <div class="stat">
+                <span class="stat-value" id="statPages">-</span>
+                <span class="stat-label">Stron</span>
+            </div>
+            <div class="stat">
+                <span class="stat-value" id="statLayout">-</span>
+                <span class="stat-label">Układ</span>
+            </div>
+        </div>
+        
+        <div class="toolbar-divider"></div>
+        
+        <button class="btn-primary" id="regenerateBtn" disabled title="Przelicz układ i odśwież identyfikatory z silnika">
+            🔄 Regeneruj
+        </button>
+        
+        <button class="btn-engine-pdf" id="btnEnginePdf" disabled title="Deterministyczny eksport wielostronicowego pliku PDF ze wspólnego jądra silnika">
+            📄 Pobierz A4 PDF (Silnik JS)
+        </button>
+        
+        <button class="btn-success" id="printBtn" disabled title="Drukuj bezpośrednio przez systemowy mechanizm druku przeglądarki">
+            🖨️ Drukuj / Drukarka
+        </button>
+        
+        <div class="toolbar-divider"></div>
+        
+        <!-- Sekcja pobierania pojedynczego identyfikatora -->
+        <div class="toolbar-group">
+            <label for="participantSelect">Pojedynczy ID:</label>
+            <select id="participantSelect" style="max-width:140px;"></select>
+            <button class="btn-secondary" id="downloadSingleBtn" disabled title="Pobierz ten identyfikator jako pojedynczy plik PNG">
+                💾 Pobierz PNG
+            </button>
+        </div>
+
+        <button class="btn-secondary" id="backToEditor">
+            ← Powrót do edytora
+        </button>
+    </div>
+
+    <!-- Pasek informacyjny ze statusem -->
+    <div class="source-bar no-print">
+        <span id="sourceInfo">Ładowanie danych...</span>
+        <span id="statusInfo">Gotowe</span>
+    </div>
+
+    <!-- Kontener na fizyczne arkusze stron A4 -->
+    <div class="pages-container" id="pagesContainer"></div>
+
+    <!-- Nakładka ładowania - natychmiast widoczna od pierwszego piksela -->
+    <div class="loading-overlay" id="loadingOverlay" style="display:flex; opacity:1; visibility:visible;">
+        <div class="spinner-wrapper">
+            <div class="loading-spinner"></div>
+            <div class="spinner-pulse">🖨️</div>
+        </div>
+        <div class="loading-text" id="loadingText">Ładowanie arkusza A4...</div>
+        <div class="loading-details" id="loadingDetails">Pobieranie konfiguracji kart i bazy uczestników</div>
+        <div class="loading-progress">
+            <div class="loading-progress-fill" id="loadingProgressFill" style="width: 25%;"></div>
+        </div>
+    </div>
+
+    <script src="js/print-a4.js"></script>
+</body>
+</html>

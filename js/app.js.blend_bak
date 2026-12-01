@@ -1,0 +1,1807 @@
+/**
+ * ID Generator - Aplikacja do edycji identyfikatorów
+ * Wersja 2.0 - Dziedziczenie z wzoru i blokowanie/odblokowanie
+ */
+class IDGeneratorApp {
+    constructor() {
+        this.config = null;
+        this.participants = [];
+        this.selectedParticipant = null;
+        this.selectedParticipantIndex = -1;
+        this.selectedElement = null;
+        this.editMode = 'template';
+        this.isDragging = false;
+        this.isResizing = false;
+        this.dragStart = { x: 0, y: 0 };
+        this.elementStart = { x: 0, y: 0, width: 0, height: 0 };
+        this.resizeHandle = null;
+        this.keepRatio = true;
+        this.originalRatio = 1;
+        this.generatedIds = new Set();
+        this.participantOverrides = {};
+        this.saveConfigTimeout = null;
+        this.customFonts = {};
+        
+        this.init();
+    }
+    
+    async init() {
+        console.log('IDGeneratorApp: Inicjalizacja...');
+        try {
+            await this.loadConfig();
+            console.log('IDGeneratorApp: Konfiguracja załadowana');
+            await this.loadCustomFonts();
+            console.log('IDGeneratorApp: Czcionki załadowane');
+            this.bindEvents();
+            console.log('IDGeneratorApp: Eventy przypisane');
+            this.initParticipantBorderSettings();
+            console.log('IDGeneratorApp: Panel ramki per-uczestnik zainicjalizowany');
+            this.applyTemplateToEditor();
+            console.log('IDGeneratorApp: Template zastosowany');
+            // Automatycznie wczytaj uczestników przy starcie
+            await this.loadParticipants();
+            console.log('IDGeneratorApp: Uczestnicy załadowani');
+        } catch (error) {
+            console.error('IDGeneratorApp: Błąd inicjalizacji', error);
+        }
+    }
+    
+    async loadConfig() {
+        try {
+            const response = await fetch('api/config.php?action=get');
+            this.config = await response.json();
+            
+            // Upewnij się, że participantOverrides jest obiektem, nie tablicą
+            if (this.config.participantOverrides && typeof this.config.participantOverrides === 'object' && !Array.isArray(this.config.participantOverrides)) {
+                this.participantOverrides = this.config.participantOverrides;
+            } else {
+                this.participantOverrides = {};
+            }
+            
+            console.log('Config loaded:', this.config);
+        } catch (error) {
+            console.error('Error loading config:', error);
+            this.config = this.getDefaultConfig();
+        }
+    }
+    
+    getDefaultConfig() {
+        return {
+            template: {
+                width: 1050,
+                height: 650,
+                background: '',
+                elements: {
+                    nick: {
+                        x: 520,
+                        y: 520,
+                        width: 400,
+                        height: 80,
+                        fontSize: 48,
+                        fontFamily: 'Arial',
+                        fontColor: '#333333',
+                        textAlign: 'center',
+                        fontWeight: 'bold',
+                        autoFit: false,
+                        maxFontSize: 200,
+                        allowMultiline: false
+                    },
+                    image: {
+                        x: 700,
+                        y: 180,
+                        width: 250,
+                        height: 250,
+                        borderRadius: 10,
+                        objectFit: 'contain',
+                        showBorder: false,
+                        borderWidth: 3,
+                        borderColor: '#ffffff'
+                    }
+                }
+            },
+            participants: [],
+            participantOverrides: {}
+        };
+    }
+    
+    async loadCustomFonts() {
+        try {
+            const response = await fetch('api/fonts.php?action=list');
+            const data = await response.json();
+            
+            if (data.success && data.fonts) {
+                this.customFonts = data.fonts;
+                
+                // Załaduj i zarejestruj czcionki w przeglądarce
+                for (const fontId in this.customFonts) {
+                    const font = this.customFonts[fontId];
+                    await this.registerFont(font);
+                }
+                
+                // Zaktualizuj listę czcionek w select
+                this.updateFontSelect();
+            }
+        } catch (error) {
+            console.error('Error loading custom fonts:', error);
+            this.customFonts = {};
+        }
+    }
+    
+    async registerFont(font) {
+        try {
+            const format = this.getFontFormat(font.format);
+            const fontUrl = `/fonts/${font.file}`;
+            
+            const fontFace = new FontFace(font.name, `url(${fontUrl})`, {
+                style: 'normal',
+                weight: 'normal'
+            });
+            
+            await fontFace.load();
+            document.fonts.add(fontFace);
+            
+            console.log(`Czcionka "${font.name}" załadowana`);
+        } catch (error) {
+            console.warn(`Nie można załadować czcionki "${font.name}":`, error);
+        }
+    }
+    
+    getFontFormat(extension) {
+        const formats = {
+            'ttf': 'truetype',
+            'otf': 'opentype',
+            'woff': 'woff',
+            'woff2': 'woff2'
+        };
+        return formats[extension] || 'truetype';
+    }
+    
+    updateFontSelect() {
+        const select = document.getElementById('propFontFamily');
+        if (!select) return;
+        
+        // Usuń stare własne czcionki (zachowaj systemowe)
+        const systemFonts = ['Arial', 'Verdana', 'Georgia', 'Times New Roman', 'Courier New', 'Comic Sans MS'];
+        Array.from(select.options).forEach(option => {
+            if (!systemFonts.includes(option.value)) {
+                option.remove();
+            }
+        });
+        
+        // Dodaj separator jeśli są własne czcionki
+        if (Object.keys(this.customFonts).length > 0) {
+            const separator = document.createElement('option');
+            separator.disabled = true;
+            separator.textContent = '── Własne czcionki ──';
+            select.appendChild(separator);
+            
+            // Dodaj własne czcionki
+            for (const fontId in this.customFonts) {
+                const font = this.customFonts[fontId];
+                const option = document.createElement('option');
+                option.value = font.name;
+                option.textContent = font.name;
+                select.appendChild(option);
+            }
+        }
+    }
+    
+    async uploadFont(file) {
+        const formData = new FormData();
+        formData.append('font', file);
+        formData.append('action', 'upload');
+        
+        try {
+            const response = await fetch('api/fonts.php', {
+                method: 'POST',
+                body: formData
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                // Dodaj do lokalnej listy
+                this.customFonts[data.font.id] = data.font;
+                
+                // Zarejestruj w przeglądarce
+                await this.registerFont(data.font);
+                
+                // Zaktualizuj select
+                this.updateFontSelect();
+                
+                alert(data.message);
+            } else {
+                alert('Błąd: ' + data.error);
+            }
+        } catch (error) {
+            console.error('Error uploading font:', error);
+            alert('Błąd podczas uploadu czcionki');
+        }
+    }
+
+    getParticipantSettings(participantId) {
+        const template = this.config.template.elements;
+        const override = this.participantOverrides[participantId];
+        
+        if (override && override.unlocked) {
+            return {
+                nick: { ...template.nick, ...override.nick },
+                image: { ...template.image, ...override.image },
+                unlocked: true
+            };
+        }
+        
+        return {
+            nick: { ...template.nick },
+            image: { ...template.image },
+            unlocked: false
+        };
+    }
+    
+    isParticipantUnlocked(participantId) {
+        return this.participantOverrides[participantId]?.unlocked === true;
+    }
+    
+    toggleParticipantLock(participantId) {
+        const isCurrentlyUnlocked = this.isParticipantUnlocked(participantId);
+        
+        if (isCurrentlyUnlocked) {
+            // Zablokuj - usuń całkowicie nadpisania dla tego uczestnika
+            delete this.participantOverrides[participantId];
+            
+            // Zastosuj ustawienia wzoru w edytorze
+            if (this.selectedParticipant && this.selectedParticipant.id === participantId) {
+                this.applySettingsToEditor(this.config.template.elements);
+            }
+            
+            // Przełącz na tryb edycji wzoru (bo ten uczestnik już nie ma własnych ustawień)
+            this.setEditMode('template');
+        } else {
+            // Odblokuj - skopiuj aktualne ustawienia wzoru jako punkt startowy
+            this.participantOverrides[participantId] = {
+                unlocked: true,
+                nick: { ...this.config.template.elements.nick },
+                image: { ...this.config.template.elements.image }
+            };
+            
+            // Automatycznie przełącz na tryb edycji pojedynczego
+            this.setEditMode('single');
+        }
+        
+        this.updateEditButtons();
+        this.renderParticipantsList();
+        this.saveConfig();
+    }
+    
+    bindEvents() {
+        console.log('bindEvents: Start');
+        
+        const safeAddEvent = (id, event, handler) => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener(event, handler);
+                console.log(`bindEvents: OK - ${id}`);
+            } else {
+                console.warn(`bindEvents: BRAK ELEMENTU - ${id}`);
+            }
+        };
+        
+        safeAddEvent('loadParticipantsBtn', 'click', () => this.loadParticipants());
+        safeAddEvent('importParticipantsBtn', 'click', () => {
+            document.getElementById('importParticipantsFile')?.click();
+        });
+        safeAddEvent('importParticipantsFile', 'change', (e) => this.importParticipants(e));
+        safeAddEvent('fetchRemoteDataBtn', 'click', () => this.fetchRemoteData());
+        safeAddEvent('searchParticipants', 'input', (e) => this.filterParticipants(e.target.value));
+        
+        safeAddEvent('editTemplateBtn', 'click', () => this.setEditMode('template'));
+        safeAddEvent('editSingleBtn', 'click', () => {
+            if (this.selectedParticipant) {
+                // Automatycznie odblokuj uczestnika przy edycji pojedynczego
+                if (!this.isParticipantUnlocked(this.selectedParticipant.id)) {
+                    this.toggleParticipantLock(this.selectedParticipant.id);
+                }
+                this.setEditMode('single');
+            }
+        });
+        
+        safeAddEvent('resetTemplateBtn', 'click', () => this.resetTemplate());
+        safeAddEvent('saveTemplateBtn', 'click', () => this.saveTemplate());
+        
+        safeAddEvent('resetToTemplateBtn', 'click', () => {
+            if (this.selectedParticipant) {
+                this.resetParticipantToTemplate(this.selectedParticipant.id);
+            }
+        });
+        
+        safeAddEvent('generateAllBtn', 'click', () => this.generateAll());
+        safeAddEvent('downloadZipBtn', 'click', () => this.downloadZip());
+        
+        safeAddEvent('exportConfigBtn', 'click', () => this.exportConfig());
+        safeAddEvent('importConfigBtn', 'click', () => {
+            document.getElementById('importConfigFile')?.click();
+        });
+        safeAddEvent('importConfigFile', 'change', (e) => this.importConfig(e));
+        
+        safeAddEvent('uploadBackgroundBtn', 'click', () => {
+            document.getElementById('uploadTemplateBackground')?.click();
+        });
+        safeAddEvent('uploadTemplateBackground', 'change', (e) => this.uploadBackground(e));
+        
+        // Upload czcionki
+        safeAddEvent('uploadFontBtn', 'click', () => {
+            document.getElementById('uploadFontFile')?.click();
+        });
+        safeAddEvent('uploadFontFile', 'change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                this.uploadFont(e.target.files[0]);
+                e.target.value = ''; // Reset input
+            }
+        });
+        
+        this.initDraggable();
+        this.initPropertyInputs();
+        
+        safeAddEvent('closePreviewBtn', 'click', () => {
+            document.getElementById('previewModal')?.classList.remove('active');
+        });
+        
+        safeAddEvent('downloadSingleBtn', 'click', () => this.downloadSingle());
+        
+        safeAddEvent('canvasContainer', 'click', (e) => {
+            if (e.target.id === 'canvasContainer' || e.target.id === 'templateBackground') {
+                this.deselectElement();
+            }
+        });
+        
+        console.log('bindEvents: Koniec');
+    }
+    
+    initDraggable() {
+        const elements = document.querySelectorAll('.draggable-element');
+        
+        elements.forEach(el => {
+            el.addEventListener('mousedown', (e) => this.onMouseDown(e, el));
+        });
+        
+        document.addEventListener('mousemove', (e) => this.onMouseMove(e));
+        document.addEventListener('mouseup', (e) => this.onMouseUp(e));
+    }
+    
+    onMouseDown(e, element) {
+        e.preventDefault();
+        e.stopPropagation();
+        
+        if (this.editMode === 'single' && this.selectedParticipant) {
+            if (!this.isParticipantUnlocked(this.selectedParticipant.id)) {
+                alert('Ten uczestnik jest zablokowany do wzoru. Odblokuj go aby móc edytować.');
+                return;
+            }
+        }
+        
+        this.selectElement(element);
+        
+        if (e.target.classList.contains('resize-handle')) {
+            this.isResizing = true;
+            this.resizeHandle = e.target.className.split(' ')[1];
+            this.elementStart = {
+                x: element.offsetLeft,
+                y: element.offsetTop,
+                width: element.offsetWidth,
+                height: element.offsetHeight
+            };
+            this.originalRatio = this.elementStart.width / this.elementStart.height;
+        } else {
+            this.isDragging = true;
+            this.elementStart = {
+                x: element.offsetLeft,
+                y: element.offsetTop
+            };
+        }
+        
+        this.dragStart = { x: e.clientX, y: e.clientY };
+    }
+    
+    onMouseMove(e) {
+        if (!this.selectedElement) return;
+        
+        const container = document.getElementById('canvasContainer');
+        const containerRect = container.getBoundingClientRect();
+        const scale = containerRect.width / this.config.template.width;
+        
+        if (this.isDragging) {
+            const dx = (e.clientX - this.dragStart.x) / scale;
+            const dy = (e.clientY - this.dragStart.y) / scale;
+            
+            let newX = Math.round(this.elementStart.x + dx);
+            let newY = Math.round(this.elementStart.y + dy);
+            
+            newX = Math.max(0, Math.min(newX, this.config.template.width - this.selectedElement.offsetWidth));
+            newY = Math.max(0, Math.min(newY, this.config.template.height - this.selectedElement.offsetHeight));
+            
+            this.selectedElement.style.left = newX + 'px';
+            this.selectedElement.style.top = newY + 'px';
+            
+            this.updatePropertyInputs();
+        }
+        
+        if (this.isResizing) {
+            const dx = (e.clientX - this.dragStart.x) / scale;
+            const dy = (e.clientY - this.dragStart.y) / scale;
+            
+            let newWidth = this.elementStart.width;
+            let newHeight = this.elementStart.height;
+            let newX = this.elementStart.x;
+            let newY = this.elementStart.y;
+            
+            // Flaga czy zmiana jest tylko w jednym kierunku
+            let singleAxis = false;
+            
+            switch (this.resizeHandle) {
+                case 'resize-se':
+                    newWidth = this.elementStart.width + dx;
+                    newHeight = this.elementStart.height + dy;
+                    break;
+                case 'resize-sw':
+                    newWidth = this.elementStart.width - dx;
+                    newHeight = this.elementStart.height + dy;
+                    newX = this.elementStart.x + dx;
+                    break;
+                case 'resize-ne':
+                    newWidth = this.elementStart.width + dx;
+                    newHeight = this.elementStart.height - dy;
+                    newY = this.elementStart.y + dy;
+                    break;
+                case 'resize-nw':
+                    newWidth = this.elementStart.width - dx;
+                    newHeight = this.elementStart.height - dy;
+                    newX = this.elementStart.x + dx;
+                    newY = this.elementStart.y + dy;
+                    break;
+                // Nowe uchwyty - tylko jeden kierunek
+                case 'resize-n':
+                    newHeight = this.elementStart.height - dy;
+                    newY = this.elementStart.y + dy;
+                    singleAxis = true;
+                    break;
+                case 'resize-s':
+                    newHeight = this.elementStart.height + dy;
+                    singleAxis = true;
+                    break;
+                case 'resize-e':
+                    newWidth = this.elementStart.width + dx;
+                    singleAxis = true;
+                    break;
+                case 'resize-w':
+                    newWidth = this.elementStart.width - dx;
+                    newX = this.elementStart.x + dx;
+                    singleAxis = true;
+                    break;
+            }
+            
+            // Zachowaj proporcje tylko dla rogów i gdy checkbox jest zaznaczony
+            if (this.keepRatio && !singleAxis) {
+                if (Math.abs(dx) > Math.abs(dy)) {
+                    newHeight = newWidth / this.originalRatio;
+                } else {
+                    newWidth = newHeight * this.originalRatio;
+                }
+            }
+            
+            newWidth = Math.max(50, newWidth);
+            newHeight = Math.max(30, newHeight);
+            
+            this.selectedElement.style.width = Math.round(newWidth) + 'px';
+            this.selectedElement.style.height = Math.round(newHeight) + 'px';
+            this.selectedElement.style.left = Math.round(newX) + 'px';
+            this.selectedElement.style.top = Math.round(newY) + 'px';
+            
+            this.updatePropertyInputs();
+        }
+    }
+    
+    onMouseUp(e) {
+        if (this.isDragging || this.isResizing) {
+            this.updateConfigFromElement();
+        }
+        this.isDragging = false;
+        this.isResizing = false;
+        this.resizeHandle = null;
+    }
+    
+    selectElement(element) {
+        document.querySelectorAll('.draggable-element').forEach(el => {
+            el.classList.remove('selected');
+        });
+        
+        element.classList.add('selected');
+        this.selectedElement = element;
+        
+        const elementType = element.dataset.element;
+        document.getElementById('selectedElementName').textContent = 
+            elementType === 'nick' ? 'Tekst (Nick)' : 'Obrazek uczestnika';
+        
+        document.getElementById('textSection').style.display = elementType === 'nick' ? 'block' : 'none';
+        document.getElementById('imagePropsSection').style.display = elementType === 'image' ? 'block' : 'none';
+        
+        this.updatePropertyInputs();
+    }
+    
+    deselectElement() {
+        document.querySelectorAll('.draggable-element').forEach(el => {
+            el.classList.remove('selected');
+        });
+        this.selectedElement = null;
+        document.getElementById('selectedElementName').textContent = 'Brak zaznaczenia';
+    }
+    
+    updatePropertyInputs() {
+        if (!this.selectedElement) return;
+        
+        const elementType = this.selectedElement.dataset.element;
+        let config;
+        
+        if (this.editMode === 'single' && this.selectedParticipant) {
+            const settings = this.getParticipantSettings(this.selectedParticipant.id);
+            config = settings[elementType];
+        } else {
+            config = this.config.template.elements[elementType];
+        }
+        
+        document.getElementById('propX').value = this.selectedElement.offsetLeft;
+        document.getElementById('propY').value = this.selectedElement.offsetTop;
+        document.getElementById('propWidth').value = this.selectedElement.offsetWidth;
+        document.getElementById('propHeight').value = this.selectedElement.offsetHeight;
+        
+        if (elementType === 'nick') {
+            document.getElementById('propFontSize').value = config.fontSize || 48;
+            document.getElementById('propFontColor').value = config.fontColor || '#333333';
+            document.getElementById('propFontFamily').value = config.fontFamily || 'Arial';
+            document.getElementById('propTextAlign').value = config.textAlign || 'center';
+            document.getElementById('propFontBold').checked = config.fontWeight === 'bold';
+            
+            // BoxFit opcje
+            const autoFit = config.autoFit || false;
+            document.getElementById('propAutoFit').checked = autoFit;
+            document.getElementById('propMaxFontSize').value = config.maxFontSize || 200;
+            document.getElementById('propAllowMultiline').checked = config.allowMultiline || false;
+            this.toggleAutoFitOptions(autoFit);
+        } else {
+            document.getElementById('propBorderRadius').value = config.borderRadius || 0;
+            document.getElementById('propObjectFit').value = config.objectFit || 'contain';
+            
+            // Ramka obrazka
+            const showBorder = config.showBorder || false;
+            document.getElementById('propShowBorder').checked = showBorder;
+            document.getElementById('propBorderWidth').value = config.borderWidth || 3;
+            document.getElementById('propBorderColor').value = config.borderColor || '#ffffff';
+            this.toggleBorderOptions(showBorder);
+            
+            // Zastosuj ramkę wizualnie na wewnętrznym obrazku (nie kontenerze)
+            const participantImg = document.getElementById('participantImage');
+            if (participantImg) {
+                if (showBorder) {
+                    participantImg.style.border = `${config.borderWidth || 3}px solid ${config.borderColor || '#ffffff'}`;
+                    participantImg.style.borderRadius = (config.borderRadius || 0) + 'px';
+                } else {
+                    participantImg.style.border = 'none';
+                }
+            }
+        }
+    }
+    
+    initPropertyInputs() {
+        document.getElementById('propX').addEventListener('change', (e) => {
+            if (this.selectedElement) {
+                this.selectedElement.style.left = e.target.value + 'px';
+                this.updateConfigFromElement();
+            }
+        });
+        
+        document.getElementById('propY').addEventListener('change', (e) => {
+            if (this.selectedElement) {
+                this.selectedElement.style.top = e.target.value + 'px';
+                this.updateConfigFromElement();
+            }
+        });
+        
+        document.getElementById('propWidth').addEventListener('change', (e) => {
+            if (this.selectedElement) {
+                this.selectedElement.style.width = e.target.value + 'px';
+                this.updateConfigFromElement();
+            }
+        });
+        
+        document.getElementById('propHeight').addEventListener('change', (e) => {
+            if (this.selectedElement) {
+                this.selectedElement.style.height = e.target.value + 'px';
+                this.updateConfigFromElement();
+            }
+        });
+        
+        document.getElementById('propKeepRatio').addEventListener('change', (e) => {
+            this.keepRatio = e.target.checked;
+        });
+        
+        // Auto-fit checkbox
+        document.getElementById('propAutoFit').addEventListener('change', (e) => {
+            const autoFit = e.target.checked;
+            this.updateTextStyle('autoFit', autoFit);
+            this.toggleAutoFitOptions(autoFit);
+        });
+        
+        document.getElementById('propMaxFontSize').addEventListener('change', (e) => {
+            this.updateTextStyle('maxFontSize', parseInt(e.target.value) || 200);
+        });
+        
+        document.getElementById('propAllowMultiline').addEventListener('change', (e) => {
+            this.updateTextStyle('allowMultiline', e.target.checked);
+        });
+        
+        document.getElementById('propFontSize').addEventListener('change', (e) => {
+            this.updateTextStyle('fontSize', parseInt(e.target.value));
+        });
+        
+        document.getElementById('propFontColor').addEventListener('input', (e) => {
+            this.updateTextStyle('fontColor', e.target.value);
+        });
+        
+        document.getElementById('propFontFamily').addEventListener('change', (e) => {
+            this.updateTextStyle('fontFamily', e.target.value);
+        });
+        
+        document.getElementById('propTextAlign').addEventListener('change', (e) => {
+            this.updateTextStyle('textAlign', e.target.value);
+        });
+        
+        document.getElementById('propFontBold').addEventListener('change', (e) => {
+            this.updateTextStyle('fontWeight', e.target.checked ? 'bold' : 'normal');
+        });
+        
+        document.getElementById('propBorderRadius').addEventListener('change', (e) => {
+            this.updateImageStyle('borderRadius', parseInt(e.target.value));
+        });
+        
+        document.getElementById('propObjectFit').addEventListener('change', (e) => {
+            this.updateImageStyle('objectFit', e.target.value);
+        });
+        
+        // Ramka obrazka
+        document.getElementById('propShowBorder').addEventListener('change', (e) => {
+            this.updateImageStyle('showBorder', e.target.checked);
+            this.toggleBorderOptions(e.target.checked);
+        });
+        
+        document.getElementById('propBorderWidth').addEventListener('change', (e) => {
+            this.updateImageStyle('borderWidth', parseInt(e.target.value) || 3);
+        });
+        
+        document.getElementById('propBorderColor').addEventListener('input', (e) => {
+            this.updateImageStyle('borderColor', e.target.value);
+        });
+    }
+    
+    toggleBorderOptions(showBorder) {
+        const borderWidthRow = document.getElementById('borderWidthRow');
+        const borderColorRow = document.getElementById('borderColorRow');
+        
+        if (borderWidthRow) borderWidthRow.style.display = showBorder ? 'flex' : 'none';
+        if (borderColorRow) borderColorRow.style.display = showBorder ? 'flex' : 'none';
+    }
+    
+    toggleAutoFitOptions(autoFit) {
+        const fontSizeRow = document.getElementById('fontSizeRow');
+        const maxFontSizeRow = document.getElementById('maxFontSizeRow');
+        const allowMultilineRow = document.getElementById('allowMultilineRow');
+        
+        if (autoFit) {
+            fontSizeRow.style.display = 'none';
+            maxFontSizeRow.style.display = 'flex';
+            allowMultilineRow.style.display = 'flex';
+        } else {
+            fontSizeRow.style.display = 'flex';
+            maxFontSizeRow.style.display = 'none';
+            allowMultilineRow.style.display = 'none';
+        }
+    }
+    
+    updateTextStyle(property, value) {
+        const nickText = document.getElementById('nickText');
+        
+        if (property === 'fontSize') {
+            nickText.style.fontSize = value + 'px';
+        } else if (property === 'fontColor') {
+            nickText.style.color = value;
+        } else if (property === 'fontFamily') {
+            nickText.style.fontFamily = value;
+        } else if (property === 'textAlign') {
+            nickText.style.textAlign = value;
+        } else if (property === 'fontWeight') {
+            nickText.style.fontWeight = value;
+        }
+        // autoFit, maxFontSize, allowMultiline są zapisywane w configu, nie w stylach
+        
+        this.updateConfigFromElement();
+    }
+    
+    updateImageStyle(property, value) {
+        const img = document.getElementById('participantImage');
+        const imageElement = document.getElementById('imageElement');
+        
+        if (property === 'borderRadius') {
+            // Zaokrąglenie stosuj do wewnętrznego obrazka i kontenera dla clipowania
+            img.style.borderRadius = value + 'px';
+            if (imageElement) {
+                const elementContent = imageElement.querySelector('.element-content');
+                if (elementContent) {
+                    elementContent.style.borderRadius = value + 'px';
+                    elementContent.style.overflow = 'hidden';
+                }
+            }
+        } else if (property === 'objectFit') {
+            img.style.objectFit = value;
+        } else if (property === 'showBorder') {
+            // Pokaż/ukryj ramkę na wewnętrznym obrazku (nie na kontenerze)
+            if (img) {
+                if (value) {
+                    const borderWidth = document.getElementById('propBorderWidth')?.value || 3;
+                    const borderColor = document.getElementById('propBorderColor')?.value || '#ffffff';
+                    const borderRadius = document.getElementById('propBorderRadius')?.value || 0;
+                    img.style.border = `${borderWidth}px solid ${borderColor}`;
+                    img.style.borderRadius = borderRadius + 'px';
+                } else {
+                    img.style.border = 'none';
+                }
+            }
+        } else if (property === 'borderWidth') {
+            if (img && document.getElementById('propShowBorder')?.checked) {
+                const borderColor = document.getElementById('propBorderColor')?.value || '#ffffff';
+                img.style.border = `${value}px solid ${borderColor}`;
+            }
+        } else if (property === 'borderColor') {
+            if (img && document.getElementById('propShowBorder')?.checked) {
+                const borderWidth = document.getElementById('propBorderWidth')?.value || 3;
+                img.style.border = `${borderWidth}px solid ${value}`;
+            }
+        }
+        
+        this.updateConfigFromElement();
+    }
+    
+    updateConfigFromElement() {
+        if (!this.selectedElement) return;
+        
+        const elementType = this.selectedElement.dataset.element;
+        const nickText = document.getElementById('nickText');
+        const img = document.getElementById('participantImage');
+        
+        const newSettings = {
+            x: this.selectedElement.offsetLeft,
+            y: this.selectedElement.offsetTop,
+            width: this.selectedElement.offsetWidth,
+            height: this.selectedElement.offsetHeight
+        };
+        
+        if (elementType === 'nick') {
+            newSettings.fontSize = parseInt(nickText.style.fontSize) || 48;
+            newSettings.fontColor = this.rgbToHex(nickText.style.color) || '#333333';
+            newSettings.fontFamily = nickText.style.fontFamily?.replace(/['"]/g, '') || 'Arial';
+            newSettings.textAlign = nickText.style.textAlign || 'center';
+            newSettings.fontWeight = nickText.style.fontWeight || 'bold';
+            
+            // BoxFit opcje
+            newSettings.autoFit = document.getElementById('propAutoFit')?.checked || false;
+            newSettings.maxFontSize = parseInt(document.getElementById('propMaxFontSize')?.value) || 200;
+            newSettings.allowMultiline = document.getElementById('propAllowMultiline')?.checked || false;
+        } else {
+            newSettings.borderRadius = parseInt(img.style.borderRadius) || 0;
+            newSettings.objectFit = img.style.objectFit || 'contain';
+            
+            // Ramka obrazka
+            newSettings.showBorder = document.getElementById('propShowBorder')?.checked || false;
+            newSettings.borderWidth = parseInt(document.getElementById('propBorderWidth')?.value) || 3;
+            newSettings.borderColor = document.getElementById('propBorderColor')?.value || '#ffffff';
+        }
+        
+        if (this.editMode === 'template') {
+            this.config.template.elements[elementType] = {
+                ...this.config.template.elements[elementType],
+                ...newSettings
+            };
+        } else if (this.selectedParticipant && this.isParticipantUnlocked(this.selectedParticipant.id)) {
+            if (!this.participantOverrides[this.selectedParticipant.id]) {
+                this.participantOverrides[this.selectedParticipant.id] = {
+                    unlocked: true,
+                    nick: {},
+                    image: {}
+                };
+            }
+            this.participantOverrides[this.selectedParticipant.id][elementType] = {
+                ...this.participantOverrides[this.selectedParticipant.id][elementType],
+                ...newSettings
+            };
+        }
+        
+        // Auto-zapis z debounce (nie zapisuj przy każdym ruchu myszy)
+        this.debouncedSaveConfig();
+    }
+    
+    debouncedSaveConfig() {
+        if (this.saveConfigTimeout) {
+            clearTimeout(this.saveConfigTimeout);
+        }
+        this.saveConfigTimeout = setTimeout(() => {
+            this.saveConfig();
+        }, 500);
+    }
+    
+    rgbToHex(rgb) {
+        if (!rgb || rgb.startsWith('#')) return rgb;
+        
+        const match = rgb.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
+        if (!match) return rgb;
+        
+        const hex = (x) => ('0' + parseInt(x).toString(16)).slice(-2);
+        return '#' + hex(match[1]) + hex(match[2]) + hex(match[3]);
+    }
+    
+    applyTemplateToEditor() {
+        const template = this.config.template;
+        const container = document.getElementById('canvasContainer');
+        const background = document.getElementById('templateBackground');
+        
+        container.style.width = template.width + 'px';
+        container.style.height = template.height + 'px';
+        
+        if (template.background) {
+            background.src = template.background;
+            background.style.display = 'block';
+        } else {
+            background.style.display = 'none';
+            container.style.background = '#ffffff';
+        }
+        
+        this.applySettingsToEditor(template.elements);
+    }
+    
+    applySettingsToEditor(settings) {
+        const nickElement = document.getElementById('nickElement');
+        const nickConfig = settings.nick;
+        nickElement.style.left = nickConfig.x + 'px';
+        nickElement.style.top = nickConfig.y + 'px';
+        nickElement.style.width = nickConfig.width + 'px';
+        nickElement.style.height = nickConfig.height + 'px';
+        
+        const nickText = document.getElementById('nickText');
+        nickText.style.fontSize = nickConfig.fontSize + 'px';
+        nickText.style.fontFamily = nickConfig.fontFamily;
+        nickText.style.color = nickConfig.fontColor;
+        nickText.style.textAlign = nickConfig.textAlign;
+        nickText.style.fontWeight = nickConfig.fontWeight;
+        
+        const imageElement = document.getElementById('imageElement');
+        const imageConfig = settings.image;
+        imageElement.style.left = imageConfig.x + 'px';
+        imageElement.style.top = imageConfig.y + 'px';
+        imageElement.style.width = imageConfig.width + 'px';
+        imageElement.style.height = imageConfig.height + 'px';
+        
+        const participantImage = document.getElementById('participantImage');
+        participantImage.style.borderRadius = (imageConfig.borderRadius || 0) + 'px';
+        participantImage.style.objectFit = imageConfig.objectFit || 'contain';
+
+        // Renderuj statyczne napisy (static_text)
+        const container = document.getElementById('canvasContainer');
+        document.querySelectorAll('.static-text-element').forEach(el => el.remove());
+        Object.entries(settings).forEach(([key, cfg]) => {
+            const div = document.createElement('div');
+            div.className = 'static-text-element';
+            div.id = 'static_' + key;
+            div.style.cssText = `
+                position: absolute;
+                left: ${cfg.x}px;
+                top: ${cfg.y}px;
+                width: ${cfg.width}px;
+                height: ${cfg.height}px;
+                font-size: ${cfg.fontSize || 18}px;
+                font-family: ${cfg.fontFamily || 'Arial'};
+                color: ${cfg.fontColor || '#28241D'};
+                text-align: ${cfg.textAlign || 'center'};
+                font-weight: ${cfg.fontWeight || 'normal'};
+                display: flex;
+                align-items: center;
+                justify-content: ${cfg.textAlign === 'left' ? 'flex-start' : cfg.textAlign === 'right' ? 'flex-end' : 'center'};
+                pointer-events: none;
+                z-index: 5;
+            `;
+            div.textContent = cfg.text || '';
+            container.appendChild(div);
+        });
+    }
+    
+    async loadParticipants() {
+        console.log('loadParticipants: Start');
+        try {
+            console.log('loadParticipants: Fetching...');
+            const response = await fetch('api/participants.php?action=load');
+            console.log('loadParticipants: Response received', response.status);
+            const data = await response.json();
+            console.log('loadParticipants: Data parsed', data);
+            
+            if (data.success) {
+                this.participants = data.participants;
+                console.log('loadParticipants: Rendering list with', this.participants.length, 'participants');
+                this.renderParticipantsList();
+                console.log('loadParticipants: Done');
+            } else {
+                console.error('loadParticipants: API error', data.error);
+                alert('Błąd wczytywania: ' + data.error);
+            }
+        } catch (error) {
+            console.error('Error loading participants:', error);
+            alert('Błąd wczytywania uczestników');
+        }
+    }
+    
+    importParticipants(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const data = JSON.parse(e.target.result);
+                this.participants = Array.isArray(data) ? data : [];
+                this.renderParticipantsList();
+            } catch (error) {
+                alert('Błąd parsowania pliku JSON');
+            }
+        };
+        reader.readAsText(file);
+        event.target.value = '';
+    }
+    
+    async fetchRemoteData() {
+        const btn = document.getElementById('fetchRemoteDataBtn');
+        const originalText = btn.textContent;
+        
+        try {
+            btn.textContent = '⏳ Pobieranie...';
+            btn.disabled = true;
+            
+            // Najpierw pobierz i zsynchronizuj dane
+            const response = await fetch('api/remote-sync.php?action=sync');
+            const result = await response.json();
+            
+            if (result.success) {
+                const stats = result.stats;
+                
+                // Aktualizuj listę uczestników
+                this.participants = result.data;
+                this.renderParticipantsList();
+                
+                // Pytaj czy pobrać obrazki
+                const downloadImages = confirm(
+                    `✅ Synchronizacja zakończona!\n\n` +
+                    `📊 Statystyki:\n` +
+                    `• Nowych: ${stats.added}\n` +
+                    `• Zaktualizowanych: ${stats.updated}\n` +
+                    `• Bez zmian: ${stats.unchanged}\n` +
+                    `• Łącznie: ${stats.total}\n\n` +
+                    `Czy chcesz pobrać brakujące obrazki uczestników?`
+                );
+                
+                if (downloadImages) {
+                    await this.downloadRemoteImages();
+                }
+                
+            } else {
+                alert('❌ Błąd synchronizacji: ' + result.error);
+            }
+            
+        } catch (error) {
+            console.error('Błąd pobierania danych:', error);
+            alert('❌ Błąd połączenia z serwerem');
+        } finally {
+            btn.textContent = originalText;
+            btn.disabled = false;
+        }
+    }
+    
+    async downloadRemoteImages() {
+        const btn = document.getElementById('fetchRemoteDataBtn');
+        btn.textContent = '🖼️ Pobieranie obrazków...';
+        
+        try {
+            const response = await fetch('api/remote-sync.php?action=download_images', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    participants: this.participants
+                })
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                const stats = result.stats;
+                alert(
+                    `🖼️ Pobieranie obrazków zakończone!\n\n` +
+                    `• Pobrano: ${stats.downloaded}\n` +
+                    `• Pominięto (już istnieją): ${stats.skipped}\n` +
+                    `• Błędy: ${stats.errors}`
+                );
+                
+                // Odśwież listę żeby pokazać nowe obrazki
+                this.renderParticipantsList();
+            } else {
+                alert('❌ Błąd pobierania obrazków: ' + result.error);
+            }
+            
+        } catch (error) {
+            console.error('Błąd pobierania obrazków:', error);
+            alert('❌ Błąd pobierania obrazków');
+        }
+    }
+
+    renderParticipantsList() {
+        const list = document.getElementById('participantsList');
+        const count = document.getElementById('participantCount');
+        
+        count.textContent = this.participants.length;
+        list.innerHTML = '';
+        
+        this.participants.forEach((p, index) => {
+            const item = document.createElement('div');
+            item.className = 'participant-item';
+            
+            if (this.generatedIds.has(p.id)) {
+                item.classList.add('generated');
+            }
+            if (this.isParticipantUnlocked(p.id)) {
+                item.classList.add('unlocked');
+            }
+            if (this.selectedParticipantIndex === index) {
+                item.classList.add('selected');
+            }
+            
+            item.dataset.index = index;
+            
+            const imageSrc = p.cutie_mark_image_path ? 
+                '/uploads/' + p.cutie_mark_image_path.replace('uploads/', '') :
+                '/img/no-image-placeholder.svg';
+            
+            const lockIcon = this.isParticipantUnlocked(p.id) ? '🔓' : '🔒';
+            const hasBorder = p.border ? true : false;
+            const borderIcon = hasBorder ? '🖼️' : '';
+            
+            item.innerHTML = `
+                <img src="${imageSrc}" alt="" class="participant-avatar" onerror="this.src='/img/no-image-placeholder.svg'">
+                <div class="participant-info">
+                    <div class="participant-nick">${this.escapeHtml(p.nick)}</div>
+                    <div class="participant-date">${p.submission_date || ''}</div>
+                </div>
+                <div class="participant-indicators">
+                    ${borderIcon ? `<span class="border-indicator" title="Ma własne ustawienia ramki">${borderIcon}</span>` : ''}
+                    <span class="lock-indicator" title="${this.isParticipantUnlocked(p.id) ? 'Odblokowany od wzoru' : 'Zablokowany do wzoru'}">${lockIcon}</span>
+                </div>
+            `;
+            
+            item.addEventListener('click', () => this.selectParticipant(index));
+            list.appendChild(item);
+        });
+    }
+    
+    filterParticipants(query) {
+        const items = document.querySelectorAll('.participant-item');
+        const q = query.toLowerCase();
+        
+        items.forEach(item => {
+            const nick = item.querySelector('.participant-nick').textContent.toLowerCase();
+            item.style.display = nick.includes(q) ? 'flex' : 'none';
+        });
+    }
+    
+    selectParticipant(index) {
+        const participant = this.participants[index];
+        this.selectedParticipant = participant;
+        this.selectedParticipantIndex = index;
+        
+        document.querySelectorAll('.participant-item').forEach((item, i) => {
+            item.classList.toggle('selected', i === index);
+        });
+        
+        document.getElementById('nickText').textContent = participant.nick;
+        
+        const img = document.getElementById('participantImage');
+        if (participant.cutie_mark_image_path) {
+            img.src = '/uploads/' + participant.cutie_mark_image_path.replace('uploads/', '');
+            img.style.display = 'block';
+            img.parentElement.querySelector('.placeholder-image').style.display = 'none';
+        } else {
+            img.style.display = 'none';
+            img.parentElement.querySelector('.placeholder-image').style.display = 'block';
+        }
+        
+        // Sprawdź czy uczestnik ma indywidualne ustawienia
+        const isUnlocked = this.isParticipantUnlocked(participant.id);
+        
+        if (isUnlocked) {
+            // Automatycznie przełącz na tryb edycji pojedynczego i załaduj jego ustawienia
+            this.setEditMode('single');
+        } else if (this.editMode === 'single') {
+            // Jeśli jesteśmy w trybie single ale uczestnik jest zablokowany, pokaż ustawienia wzoru
+            const settings = this.getParticipantSettings(participant.id);
+            this.applySettingsToEditor(settings);
+        }
+        
+        // Pokaż panel ustawień ramki per-uczestnik
+        this.showParticipantBorderSettings(participant);
+        
+        this.updateEditButtons();
+    }
+    
+    updateEditButtons() {
+        const editSingleBtn = document.getElementById('editSingleBtn');
+        const resetBtn = document.getElementById('resetToTemplateBtn');
+        
+        if (this.selectedParticipant) {
+            const isUnlocked = this.isParticipantUnlocked(this.selectedParticipant.id);
+            
+            // Pokaż "Edytuj pojedynczy" gdy uczestnik jest zablokowany (używa wzoru)
+            editSingleBtn.style.display = isUnlocked ? 'none' : 'inline-flex';
+            
+            // Pokaż "Powrót do wzoru" gdy uczestnik jest odblokowany (ma własne ustawienia)
+            resetBtn.style.display = isUnlocked ? 'inline-flex' : 'none';
+        } else {
+            editSingleBtn.style.display = 'none';
+            resetBtn.style.display = 'none';
+        }
+    }
+    
+    resetParticipantToTemplate(participantId) {
+        // Całkowicie usuń nadpisania - powrót do wzoru
+        delete this.participantOverrides[participantId];
+        
+        // Zastosuj ustawienia wzoru w edytorze
+        if (this.selectedParticipant && this.selectedParticipant.id === participantId) {
+            this.applySettingsToEditor(this.config.template.elements);
+        }
+        
+        // Przełącz na tryb edycji wzoru
+        this.setEditMode('template');
+        
+        this.updateEditButtons();
+        this.renderParticipantsList();
+        this.saveConfig();
+    }
+    
+    setEditMode(mode) {
+        this.editMode = mode;
+        
+        document.getElementById('editTemplateBtn').classList.toggle('active', mode === 'template');
+        document.getElementById('editSingleBtn').classList.toggle('active', mode === 'single');
+        
+        if (mode === 'template') {
+            document.getElementById('nickText').textContent = 'Nick uczestnika';
+            document.getElementById('participantImage').src = '';
+            document.getElementById('participantImage').style.display = 'none';
+            document.querySelector('#imageElement .placeholder-image').style.display = 'block';
+            this.applyTemplateToEditor();
+        } else if (this.selectedParticipant) {
+            const settings = this.getParticipantSettings(this.selectedParticipant.id);
+            this.applySettingsToEditor(settings);
+            this.updateEditButtons();
+        }
+    }
+    
+    async resetTemplate() {
+        if (!confirm('Czy na pewno chcesz zresetować wzór do domyślnych ustawień?')) return;
+        
+        this.config.template.elements = {
+            nick: {
+                x: 520,
+                y: 520,
+                width: 400,
+                height: 80,
+                fontSize: 48,
+                fontFamily: 'Arial',
+                fontColor: '#333333',
+                textAlign: 'center',
+                fontWeight: 'bold'
+            },
+            image: {
+                x: 700,
+                y: 180,
+                width: 250,
+                height: 250,
+                borderRadius: 10,
+                objectFit: 'contain'
+            }
+        };
+        
+        this.applyTemplateToEditor();
+        await this.saveTemplate();
+    }
+    
+    async saveTemplate() {
+        await this.saveConfig();
+        alert('Wzór zapisany pomyślnie!');
+    }
+    
+    async saveConfig() {
+        try {
+            this.config.participantOverrides = this.participantOverrides;
+            
+            const response = await fetch('api/config.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'save',
+                    config: this.config
+                })
+            });
+            
+            const result = await response.json();
+            if (!result.success) {
+                console.error('Błąd zapisu:', result.error);
+            }
+        } catch (error) {
+            console.error('Error saving config:', error);
+        }
+    }
+    
+    async uploadBackground(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        
+        const formData = new FormData();
+        formData.append('background', file);
+        
+        try {
+            const response = await fetch('api/upload.php', {
+                method: 'POST',
+                body: formData
+            });
+            
+            const result = await response.json();
+            if (result.success) {
+                this.config.template.background = result.path;
+                this.config.template.width = result.width;
+                this.config.template.height = result.height;
+                this.applyTemplateToEditor();
+                await this.saveConfig();
+            } else {
+                alert('Błąd przesyłania: ' + result.error);
+            }
+        } catch (error) {
+            console.error('Error uploading background:', error);
+            alert('Błąd przesyłania tła');
+        }
+        
+        event.target.value = '';
+    }
+    
+    async generateAll() {
+        if (this.participants.length === 0) {
+            alert('Brak uczestników do wygenerowania');
+            return;
+        }
+        
+        const modal = document.getElementById('progressModal');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+        const progressLog = document.getElementById('progressLog');
+        
+        modal.classList.add('active');
+        progressFill.style.width = '0%';
+        progressLog.innerHTML = '';
+        
+        let generated = 0;
+        const total = this.participants.length;
+        
+        for (const participant of this.participants) {
+            progressText.textContent = `Generowanie: ${generated + 1} / ${total}`;
+            
+            const settings = this.getParticipantSettings(participant.id);
+            
+            try {
+                const response = await fetch('api/generate.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        participant: participant,
+                        template: {
+                            ...this.config.template,
+                            elements: settings
+                        }
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    this.generatedIds.add(participant.id);
+                    const lockIcon = settings.unlocked ? ' 🔓' : '';
+                    progressLog.innerHTML += `<div class="progress-log-item success">✓ ${participant.nick}${lockIcon}</div>`;
+                } else {
+                    progressLog.innerHTML += `<div class="progress-log-item error">✗ ${participant.nick}: ${result.error}</div>`;
+                }
+            } catch (error) {
+                progressLog.innerHTML += `<div class="progress-log-item error">✗ ${participant.nick}: ${error.message}</div>`;
+            }
+            
+            generated++;
+            progressFill.style.width = (generated / total * 100) + '%';
+            progressLog.scrollTop = progressLog.scrollHeight;
+        }
+        
+        this.renderParticipantsList();
+        progressText.textContent = `Zakończono: ${generated} / ${total}`;
+        
+        setTimeout(() => {
+            modal.classList.remove('active');
+        }, 2000);
+    }
+    
+    async downloadZip() {
+        if (this.generatedIds.size === 0) {
+            alert('Najpierw wygeneruj identyfikatory');
+            return;
+        }
+        
+        try {
+            const response = await fetch('api/download.php?action=zip');
+            if (response.ok) {
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'identyfikatory.zip';
+                a.click();
+                URL.revokeObjectURL(url);
+            } else {
+                alert('Błąd pobierania ZIP');
+            }
+        } catch (error) {
+            console.error('Error downloading ZIP:', error);
+            alert('Błąd pobierania ZIP');
+        }
+    }
+    
+    async downloadSingle() {
+        if (!this.selectedParticipant) {
+            alert('Wybierz uczestnika');
+            return;
+        }
+        
+        const settings = this.getParticipantSettings(this.selectedParticipant.id);
+        
+        try {
+            const response = await fetch('api/generate.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    participant: this.selectedParticipant,
+                    template: {
+                        ...this.config.template,
+                        elements: settings
+                    },
+                    download: true
+                })
+            });
+            
+            if (response.ok) {
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `id_${this.selectedParticipant.nick}.png`;
+                a.click();
+                URL.revokeObjectURL(url);
+            }
+        } catch (error) {
+            console.error('Error downloading:', error);
+        }
+    }
+    
+    exportConfig() {
+        const exportData = {
+            template: this.config.template,
+            participantOverrides: this.participantOverrides
+        };
+        
+        const dataStr = JSON.stringify(exportData, null, 2);
+        const blob = new Blob([dataStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'id_generator_config.json';
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+    
+    importConfig(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+            try {
+                const imported = JSON.parse(e.target.result);
+                
+                if (imported.template) {
+                    this.config.template = imported.template;
+                }
+                if (imported.participantOverrides) {
+                    this.participantOverrides = imported.participantOverrides;
+                }
+                
+                this.applyTemplateToEditor();
+                await this.saveConfig();
+                this.renderParticipantsList();
+                alert('Konfiguracja zaimportowana');
+            } catch (error) {
+                alert('Błąd importu konfiguracji');
+            }
+        };
+        reader.readAsText(file);
+        event.target.value = '';
+    }
+    
+    async exportA4PDF() {
+        console.log('exportA4PDF: Start');
+        
+        if (this.participants.length === 0) {
+            alert('Brak uczestników do wygenerowania');
+            return;
+        }
+        
+        // Wymiary A4 w pikselach przy 300 DPI
+        const DPI = 300;
+        const MM_TO_INCH = 25.4;
+        const A4_WIDTH_MM = 210;
+        const A4_HEIGHT_MM = 297;
+        const BLEED_MM = 5; // Spady 5mm
+        
+        const A4_WIDTH_PX = Math.round((A4_WIDTH_MM / MM_TO_INCH) * DPI);  // 2480px
+        const A4_HEIGHT_PX = Math.round((A4_HEIGHT_MM / MM_TO_INCH) * DPI); // 3508px
+        const BLEED_PX = Math.round((BLEED_MM / MM_TO_INCH) * DPI); // ~59px
+        
+        // Marginesy bezpieczne (10mm od krawędzi)
+        const MARGIN_MM = 10;
+        const MARGIN_PX = Math.round((MARGIN_MM / MM_TO_INCH) * DPI);
+        
+        // Rozmiar identyfikatora (z konfiguracji)
+        const idWidth = this.config.template.width;
+        const idHeight = this.config.template.height;
+        
+        // Oblicz skalę - identyfikator + spady musi się zmieścić
+        const idWithBleedW = idWidth + (BLEED_PX * 2);
+        const idWithBleedH = idHeight + (BLEED_PX * 2);
+        
+        // Dostępna przestrzeń na stronie
+        const availableWidth = A4_WIDTH_PX - (MARGIN_PX * 2);
+        const availableHeight = A4_HEIGHT_PX - (MARGIN_PX * 2);
+        
+        // Ile identyfikatorów zmieści się w rzędzie i kolumnie
+        const idsPerRow = Math.floor(availableWidth / idWithBleedW);
+        const idsPerCol = Math.floor(availableHeight / idWithBleedH);
+        const idsPerPage = idsPerRow * idsPerCol;
+        
+        console.log(`A4: ${A4_WIDTH_PX}x${A4_HEIGHT_PX}px, ID: ${idWidth}x${idHeight}px`);
+        console.log(`IDs per page: ${idsPerRow}x${idsPerCol} = ${idsPerPage}`);
+        
+        if (idsPerPage === 0) {
+            alert('Identyfikator jest zbyt duży, by zmieścić się na kartce A4');
+            return;
+        }
+        
+        const modal = document.getElementById('progressModal');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+        const progressLog = document.getElementById('progressLog');
+        
+        modal.classList.add('active');
+        progressFill.style.width = '0%';
+        progressLog.innerHTML = '<div class="progress-log-item">Przygotowywanie eksportu A4...</div>';
+        
+        try {
+            // Najpierw wygeneruj wszystkie identyfikatory
+            progressText.textContent = 'Generowanie identyfikatorów...';
+            
+            const generatedImages = [];
+            let generated = 0;
+            const total = this.participants.length;
+            
+            for (const participant of this.participants) {
+                const settings = this.getParticipantSettings(participant.id);
+                
+                try {
+                    const response = await fetch('api/generate.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            participant: participant,
+                            template: {
+                                ...this.config.template,
+                                elements: settings
+                            },
+                            returnBase64: true
+                        })
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.success && result.base64) {
+                        generatedImages.push({
+                            nick: participant.nick,
+                            base64: result.base64
+                        });
+                    }
+                } catch (error) {
+                    console.error('Błąd generowania:', participant.nick, error);
+                }
+                
+                generated++;
+                progressFill.style.width = ((generated / total) * 50) + '%';
+                progressText.textContent = `Generowanie: ${generated} / ${total}`;
+            }
+            
+            progressLog.innerHTML += `<div class="progress-log-item success">✓ Wygenerowano ${generatedImages.length} identyfikatorów</div>`;
+            
+            // Teraz wyślij do PHP, żeby stworzyć PDF
+            progressText.textContent = 'Tworzenie stron A4...';
+            progressFill.style.width = '60%';
+            
+            const response = await fetch('api/export-a4.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    images: generatedImages,
+                    settings: {
+                        a4Width: A4_WIDTH_PX,
+                        a4Height: A4_HEIGHT_PX,
+                        bleed: BLEED_PX,
+                        margin: MARGIN_PX,
+                        idWidth: idWidth,
+                        idHeight: idHeight,
+                        idsPerRow: idsPerRow,
+                        idsPerCol: idsPerCol,
+                        dpi: DPI
+                    }
+                })
+            });
+            
+            progressFill.style.width = '90%';
+            
+            if (response.ok) {
+                const result = await response.json();
+                
+                if (result.success) {
+                    progressLog.innerHTML += `<div class="progress-log-item success">✓ Utworzono ${result.pages} stron A4 (PDF: ${Math.round(result.pdfSize/1024)}KB)</div>`;
+                    progressFill.style.width = '100%';
+                    progressText.textContent = 'Pobieranie PDF...';
+                    
+                    // Pobierz PDF
+                    const downloadResponse = await fetch('api/download.php?action=a4pdf');
+                    if (downloadResponse.ok) {
+                        const blob = await downloadResponse.blob();
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = result.pdfFile || 'identyfikatory_A4.pdf';
+                        a.click();
+                        URL.revokeObjectURL(url);
+                        
+                        progressLog.innerHTML += `<div class="progress-log-item success">✓ Pobrano plik PDF</div>`;
+                    } else {
+                        progressLog.innerHTML += `<div class="progress-log-item error">✗ Błąd pobierania PDF</div>`;
+                    }
+                } else {
+                    progressLog.innerHTML += `<div class="progress-log-item error">✗ ${result.error}</div>`;
+                }
+            } else {
+                progressLog.innerHTML += `<div class="progress-log-item error">✗ Błąd serwera</div>`;
+            }
+            
+        } catch (error) {
+            console.error('Błąd eksportu A4:', error);
+            progressLog.innerHTML += `<div class="progress-log-item error">✗ ${error.message}</div>`;
+        }
+        
+        progressText.textContent = 'Zakończono';
+        setTimeout(() => {
+            modal.classList.remove('active');
+        }, 2000);
+    }
+    
+    // === Zarządzanie ramką per-uczestnik ===
+    
+    showParticipantBorderSettings(participant) {
+        const section = document.getElementById('participantBorderSection');
+        const nameSpan = document.getElementById('borderParticipantName');
+        
+        if (!participant) {
+            if (section) section.style.display = 'none';
+            return;
+        }
+        
+        if (section) section.style.display = 'block';
+        if (nameSpan) nameSpan.textContent = participant.nick;
+        
+        // Załaduj ustawienia ramki (per-uczestnik lub globalne)
+        const border = participant.border || {};
+        const globalBorder = this.config?.template?.elements?.image || {};
+        
+        const showBorder = border.showBorder !== undefined ? border.showBorder : (globalBorder.showBorder || false);
+        const borderWidth = border.borderWidth !== undefined ? border.borderWidth : (globalBorder.borderWidth || 3);
+        const borderColor = border.borderColor !== undefined ? border.borderColor : (globalBorder.borderColor || '#ffffff');
+        const borderRadius = border.borderRadius !== undefined ? border.borderRadius : (globalBorder.borderRadius || 0);
+        
+        const showBorderCheckbox = document.getElementById('participantShowBorder');
+        const widthInput = document.getElementById('participantBorderWidth');
+        const colorInput = document.getElementById('participantBorderColor');
+        const radiusInput = document.getElementById('participantBorderRadius');
+        
+        if (showBorderCheckbox) showBorderCheckbox.checked = showBorder === true || showBorder === 'always';
+        if (widthInput) widthInput.value = borderWidth;
+        if (colorInput) colorInput.value = borderColor;
+        if (radiusInput) radiusInput.value = borderRadius;
+        
+        // Pokaż/ukryj opcje szczegółowe
+        const show = showBorder === true || showBorder === 'always';
+        const widthRow = document.getElementById('participantBorderWidthRow');
+        const colorRow = document.getElementById('participantBorderColorRow');
+        const radiusRow = document.getElementById('participantBorderRadiusRow');
+        
+        if (widthRow) widthRow.style.display = show ? 'flex' : 'none';
+        if (colorRow) colorRow.style.display = show ? 'flex' : 'none';
+        if (radiusRow) radiusRow.style.display = show ? 'flex' : 'none';
+    }
+    
+    initParticipantBorderSettings() {
+        // Checkbox pokazania ramki
+        document.getElementById('participantShowBorder').addEventListener('change', (e) => {
+            const show = e.target.checked;
+            document.getElementById('participantBorderWidthRow').style.display = show ? 'flex' : 'none';
+            document.getElementById('participantBorderColorRow').style.display = show ? 'flex' : 'none';
+            document.getElementById('participantBorderRadiusRow').style.display = show ? 'flex' : 'none';
+        });
+        
+        // Przycisk zapisu
+        document.getElementById('saveParticipantBorderBtn').addEventListener('click', () => {
+            this.saveParticipantBorder();
+        });
+        
+        // Przycisk resetu do globalnych
+        document.getElementById('resetParticipantBorderBtn').addEventListener('click', () => {
+            this.resetParticipantBorder();
+        });
+    }
+    
+    async saveParticipantBorder() {
+        if (!this.selectedParticipant) {
+            alert('Najpierw wybierz uczestnika');
+            return;
+        }
+        
+        const borderSettings = {
+            showBorder: document.getElementById('participantShowBorder').checked,
+            borderWidth: parseInt(document.getElementById('participantBorderWidth').value) || 3,
+            borderColor: document.getElementById('participantBorderColor').value || '#ffffff',
+            borderRadius: parseInt(document.getElementById('participantBorderRadius').value) || 0
+        };
+        
+        try {
+            const response = await fetch('api/participant-border.php?action=save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    id: this.selectedParticipant.id,
+                    border: borderSettings
+                })
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                // Zaktualizuj lokalne dane uczestnika
+                this.selectedParticipant.border = borderSettings;
+                
+                // Zaktualizuj listę uczestników
+                const index = this.participants.findIndex(p => p.id === this.selectedParticipant.id);
+                if (index !== -1) {
+                    this.participants[index].border = borderSettings;
+                }
+                
+                this.renderParticipantsList();
+                this.showNotification('Zapisano ustawienia ramki', 'success');
+            } else {
+                this.showNotification('Błąd: ' + result.error, 'error');
+            }
+        } catch (error) {
+            console.error('Błąd zapisu ramki:', error);
+            this.showNotification('Błąd zapisu: ' + error.message, 'error');
+        }
+    }
+    
+    async resetParticipantBorder() {
+        if (!this.selectedParticipant) {
+            alert('Najpierw wybierz uczestnika');
+            return;
+        }
+        
+        if (!confirm('Czy na pewno chcesz usunąć indywidualne ustawienia ramki i wrócić do globalnych?')) {
+            return;
+        }
+        
+        try {
+            const response = await fetch('api/participant-border.php?action=remove', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    id: this.selectedParticipant.id
+                })
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                // Usuń lokalne ustawienia ramki uczestnika
+                delete this.selectedParticipant.border;
+                
+                // Zaktualizuj listę uczestników
+                const index = this.participants.findIndex(p => p.id === this.selectedParticipant.id);
+                if (index !== -1) {
+                    delete this.participants[index].border;
+                }
+                
+                this.renderParticipantsList();
+                this.showParticipantBorderSettings(this.selectedParticipant);
+                this.showNotification('Przywrócono globalne ustawienia ramki', 'success');
+            } else {
+                this.showNotification('Błąd: ' + result.error, 'error');
+            }
+        } catch (error) {
+            console.error('Błąd resetu ramki:', error);
+            this.showNotification('Błąd resetu: ' + error.message, 'error');
+        }
+    }
+    
+    showNotification(message, type = 'info') {
+        // Prosta notyfikacja - możesz rozbudować
+        const notification = document.createElement('div');
+        notification.className = `notification notification-${type}`;
+        notification.textContent = message;
+        notification.style.cssText = `
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 12px 20px;
+            background: ${type === 'success' ? '#22c55e' : type === 'error' ? '#ef4444' : '#3b82f6'};
+            color: white;
+            border-radius: 8px;
+            z-index: 10000;
+            animation: fadeIn 0.3s ease;
+        `;
+        document.body.appendChild(notification);
+        
+        setTimeout(() => {
+            notification.remove();
+        }, 3000);
+    }
+    
+    escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    console.log('DOM załadowany, tworzę aplikację...');
+    window.app = new IDGeneratorApp();
+});

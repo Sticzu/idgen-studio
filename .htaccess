@@ -1,0 +1,70 @@
+# Apache .htaccess dla ID Generator — Kucykon 2026
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /registration/idgen/
+
+    # Przekieruj żądania do uploadów do właściwego katalogu
+    RewriteRule ^uploads/(.*)$ ../app/data/uploads/$1 [L]
+
+    # Nie przekierowuj żądań do API - API musi być obsługiwane osobno
+    RewriteRule ^api/ - [L]
+
+    # Przekieruj dostęp do .html przez PHP (autoryzacja!)
+    RewriteRule ^index\.html$ index.php [L,NC]
+    RewriteRule ^print-a4\.html$ print-a4.php [L,NC]
+
+    # Jeśli plik lub katalog istnieje (CSS, JS, obrazy, czcionki itp.), serwuj go
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # Wszystkie inne żądania przekieruj do index.php
+    RewriteRule ^(.*)$ index.php [QSA,L]
+</IfModule>
+
+# Blokuj bezpośredni dostęp do auth.php
+<Files "auth.php">
+    Order allow,deny
+    Deny from all
+</Files>
+
+# Ustaw typy MIME dla czcionek
+<IfModule mod_mime.c>
+    AddType font/ttf .ttf
+    AddType font/otf .otf
+    AddType font/woff .woff
+    AddType font/woff2 .woff2
+    AddType font/opentype .otf
+</IfModule>
+
+# Cache dla plików statycznych
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 7 days"
+    ExpiresByType application/javascript "access plus 7 days"
+    ExpiresByType image/png "access plus 7 days"
+    ExpiresByType image/jpeg "access plus 7 days"
+    ExpiresByType image/gif "access plus 7 days"
+    ExpiresByType image/svg+xml "access plus 7 days"
+    ExpiresByType font/ttf "access plus 30 days"
+    ExpiresByType font/woff "access plus 30 days"
+    ExpiresByType font/woff2 "access plus 30 days"
+</IfModule>
+
+# Blokuj dostęp do ukrytych plików
+<FilesMatch "^\.">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+# Blokuj dostęp do plików konfiguracyjnych
+<FilesMatch "\.(ini|log|conf|sh)$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+<IfModule mod_php.c>
+    php_value upload_max_filesize 50M
+    php_value post_max_size 50M
+</IfModule>

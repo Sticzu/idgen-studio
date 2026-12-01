@@ -1,0 +1,36 @@
+{
+  "template": {
+    "width": 1050,
+    "height": 650,
+    "background": "data/templates/kucykon-bg.png",
+    "elements": {
+      "nick": {
+        "x": 354,
+        "y": 532,
+        "width": 400,
+        "height": 80,
+        "fontSize": 48,
+        "fontFamily": "Arial",
+        "fontColor": "#333333",
+        "textAlign": "center",
+        "fontWeight": "bold",
+        "autoFit": false,
+        "maxFontSize": 200,
+        "allowMultiline": false
+      },
+      "image": {
+        "x": 635,
+        "y": 97,
+        "width": 368,
+        "height": 368,
+        "borderRadius": 10,
+        "objectFit": "contain",
+        "showBorder": false,
+        "borderWidth": 3,
+        "borderColor": "#ffffff"
+      }
+    }
+  },
+  "participants": [],
+  "participantOverrides": []
+}

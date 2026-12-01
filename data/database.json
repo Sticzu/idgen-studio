@@ -1,0 +1,68 @@
+[
+  {
+    "id": "sparkle_001",
+    "nick": "Sparkle Glitch",
+    "fullname": "Twilight Sparkle (Glitch Edition)",
+    "contact": "@sparkleglitch",
+    "cosplay": "Cyber Twilight Alikorn",
+    "vip": "Nie",
+    "submission_date": "2026-11-11 15:00:00",
+    "cutie_mark_image_path": "uploads/sparkle_glitch_ref.jpg",
+    "uwagi": "Wokalistka i twórczyni 4096 Wymiarów"
+  },
+  {
+    "id": "sparkle_002",
+    "nick": "Vocal Sparkle",
+    "fullname": "Twilight Vocal Synth",
+    "contact": "@vocalsparkle",
+    "cosplay": "Studio Singer",
+    "vip": "Tak",
+    "submission_date": "2026-11-11 15:05:00",
+    "cutie_mark_image_path": "uploads/sparkle_glitch_vocal.jpg",
+    "uwagi": "Scena główna - Master Track"
+  },
+  {
+    "id": "sparkle_003",
+    "nick": "Neon Glitch",
+    "fullname": "Cyber Twilight Scene 1",
+    "contact": "@neonglitch",
+    "cosplay": "Cyberpunk Pony",
+    "vip": "Nie",
+    "submission_date": "2026-11-11 15:10:00",
+    "cutie_mark_image_path": "uploads/sparkle_sc01.jpg",
+    "uwagi": "Prelegentka"
+  },
+  {
+    "id": "sparkle_004",
+    "nick": "Cyber Twilight",
+    "fullname": "Twilight Sparkle 4096D",
+    "contact": "@cybertwilight",
+    "cosplay": "Multiverse Walker",
+    "vip": "Tak",
+    "submission_date": "2026-11-11 15:15:00",
+    "cutie_mark_image_path": "uploads/sparkle_sc04.jpg",
+    "uwagi": "Gość specjalny"
+  },
+  {
+    "id": "sparkle_005",
+    "nick": "Studio Sparkle",
+    "fullname": "Twilight Full Scene",
+    "contact": "@studiosparkle",
+    "cosplay": "Studio Engineer",
+    "vip": "Nie",
+    "submission_date": "2026-11-11 15:20:00",
+    "cutie_mark_image_path": "uploads/sparkle_glitch_full_scene.jpg",
+    "uwagi": "Realizacja dźwięku"
+  },
+  {
+    "id": "sparkle_006",
+    "nick": "TikTok Glitch",
+    "fullname": "Sparkle TikTok Avatar",
+    "contact": "@tiktokglitch",
+    "cosplay": "TikTok Star",
+    "vip": "Nie",
+    "submission_date": "2026-11-11 15:25:00",
+    "cutie_mark_image_path": "uploads/sparkle_avatar_guide_sec2.png",
+    "uwagi": "Relacje na żywo"
+  }
+]

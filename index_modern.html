@@ -1,0 +1,3193 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IDGen Studio v0.3.0 — Konfigurator & Deterministyczny Silnik JS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #08090d;
+            --bg-surface: #0e111a;
+            --bg-elevated: #161a29;
+            --bg-card: #1c2136;
+            --bg-glass: rgba(14, 17, 26, 0.95);
+            --border-subtle: rgba(255, 255, 255, 0.09);
+            --border-glow: rgba(168, 85, 247, 0.5);
+            --accent-primary: #8b5cf6;
+            --accent-glow: #a855f7;
+            --accent-pink: #ec4899;
+            --accent-cyan: #06b6d4;
+            --accent-emerald: #10b981;
+            --accent-amber: #f59e0b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --text-dim: #64748b;
+            --radius-lg: 12px;
+            --radius-md: 8px;
+            --radius-sm: 5px;
+            --shadow-glow: 0 0 25px rgba(139, 92, 246, 0.35);
+            --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.7);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background-image: 
+                radial-gradient(ellipse at top left, rgba(139, 92, 246, 0.12) 0%, transparent 60%),
+                radial-gradient(ellipse at bottom right, rgba(236, 72, 153, 0.08) 0%, transparent 60%);
+        }
+
+        /* Kompaktowy pasek narzędzi u samej góry */
+        header {
+            background: var(--bg-glass);
+            backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border-subtle);
+            padding: 6px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: nowrap;
+            gap: 10px;
+            z-index: 50;
+            flex-shrink: 0;
+            height: 48px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .brand-badge {
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-pink));
+            width: 30px;
+            height: 30px;
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            box-shadow: 0 0 12px rgba(168, 85, 247, 0.4);
+        }
+
+        .brand-text h1 {
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            background: linear-gradient(to right, #fff, #cbd5e1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            line-height: 1.1;
+        }
+
+        .mode-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            border-radius: 9999px;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            font-family: 'JetBrains Mono', monospace;
+            white-space: nowrap;
+        }
+
+        .mode-template {
+            background: rgba(14, 165, 233, 0.15);
+            border: 1px solid rgba(14, 165, 233, 0.4);
+            color: #38bdf8;
+        }
+
+        .mode-override {
+            background: rgba(236, 72, 153, 0.2);
+            border: 1px solid rgba(236, 72, 153, 0.5);
+            color: #f472b6;
+        }
+
+        .actions {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            overflow-x: auto;
+            flex-shrink: 1;
+        }
+
+        .btn {
+            background: var(--bg-elevated);
+            color: var(--text-main);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 5px 11px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            text-decoration: none;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.25);
+            transform: translateY(-1px);
+        }
+
+        .btn-wizard {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            border: none;
+            box-shadow: 0 2px 10px rgba(99, 102, 241, 0.4);
+        }
+
+        .btn-ai {
+            background: linear-gradient(135deg, #0284c7, #06b6d4);
+            border: none;
+            box-shadow: 0 2px 10px rgba(6, 182, 212, 0.4);
+        }
+
+        .btn-disk {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-save {
+            background: linear-gradient(135deg, #059669, #10b981);
+            border: none;
+            box-shadow: 0 2px 10px rgba(16, 185, 129, 0.3);
+        }
+
+        .btn-js {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            border: none;
+            color: #000;
+            font-weight: 700;
+            box-shadow: 0 2px 10px rgba(245, 158, 11, 0.3);
+        }
+
+        .btn-pdf {
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-pink));
+            border: none;
+            box-shadow: 0 2px 10px rgba(139, 92, 246, 0.3);
+        }
+
+        /* Układ roboczy z płynnym zwijaniem paneli i pełną szerokością kontrolek */
+        .workspace {
+            display: grid;
+            grid-template-columns: 280px minmax(0, 1fr) clamp(440px, 32vw, 560px);
+            flex: 1;
+            height: calc(100vh - 48px);
+            overflow: hidden;
+            position: relative;
+            transition: grid-template-columns 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .workspace.left-collapsed {
+            grid-template-columns: 0px minmax(0, 1fr) clamp(440px, 32vw, 560px);
+        }
+
+        .workspace.right-collapsed {
+            grid-template-columns: 280px minmax(0, 1fr) 0px;
+        }
+
+        .workspace.left-collapsed.right-collapsed {
+            grid-template-columns: 0px minmax(0, 1fr) 0px;
+        }
+
+        /* Lewa kolumna: Uczestnicy */
+        .panel-left {
+            background: var(--bg-surface);
+            border-right: 1px solid var(--border-subtle);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            min-width: 0;
+            transition: opacity 0.2s;
+        }
+
+        .workspace.left-collapsed .panel-left {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .panel-header {
+            padding: 10px 14px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-dim);
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .toggle-btn {
+            background: transparent;
+            border: 1px solid var(--border-subtle);
+            color: var(--text-muted);
+            border-radius: var(--radius-sm);
+            padding: 2px 6px;
+            font-size: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .toggle-btn:hover {
+            color: #fff;
+            border-color: var(--border-glow);
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .participants-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .participant-card {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 8px 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        .participant-card:hover {
+            border-color: var(--border-glow);
+            transform: translateX(2px);
+        }
+
+        .participant-card.active {
+            border-color: var(--accent-glow);
+            background: rgba(168, 85, 247, 0.14);
+            box-shadow: 0 0 12px rgba(168, 85, 247, 0.25);
+        }
+
+        .lock-btn {
+            background: transparent;
+            border: none;
+            font-size: 14px;
+            cursor: pointer;
+            padding: 2px;
+            border-radius: 4px;
+            transition: transform 0.2s;
+        }
+
+        .lock-btn:hover {
+            transform: scale(1.2);
+        }
+
+        .avatar-thumb {
+            width: 34px;
+            height: 34px;
+            border-radius: var(--radius-sm);
+            background: #252836;
+            object-fit: cover;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            flex-shrink: 0;
+        }
+
+        .p-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .p-nick {
+            font-size: 12px;
+            font-weight: 700;
+            color: #fff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .p-sub {
+            font-size: 10px;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .p-vip {
+            font-size: 8px;
+            font-weight: 700;
+            padding: 2px 5px;
+            border-radius: 4px;
+            background: rgba(245, 158, 11, 0.2);
+            color: #fbbf24;
+            border: 1px solid rgba(245, 158, 11, 0.4);
+            flex-shrink: 0;
+        }
+
+        /* Centralna scena z identyfikatorem umieszczonym na samej górze */
+        .stage {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start; /* ID na samej górze - brak pustego miejsca */
+            background: radial-gradient(circle at center top, #141726 0%, #07080d 100%);
+            padding: 8px 12px;
+            position: relative;
+            overflow: auto;
+        }
+
+        /* Pływające przyciski rozwijania paneli bocznych */
+        .floating-expand-btn {
+            position: absolute;
+            top: 12px;
+            z-index: 40;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-glow);
+            color: #fff;
+            padding: 6px 10px;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+            font-size: 12px;
+            font-weight: 700;
+            display: none;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .floating-expand-btn:hover {
+            background: var(--accent-primary);
+        }
+
+        .floating-expand-left { left: 10px; }
+        .floating-expand-right { right: 10px; }
+
+        .workspace.left-collapsed .floating-expand-left { display: flex; }
+        .workspace.right-collapsed .floating-expand-right { display: flex; }
+
+        .canvas-container {
+            position: relative;
+            width: min(100%, calc(78vh * var(--preview-ratio, 1.575)));
+            max-width: 100%;
+            flex-shrink: 0;
+            box-shadow: var(--shadow-card);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            user-select: none;
+            touch-action: none;
+            margin-top: 2px;
+        }
+
+        .canvas-container:hover {
+            box-shadow: var(--shadow-glow), var(--shadow-card);
+            border-color: var(--border-glow);
+        }
+
+        #viewportCanvas {
+            display: block;
+            width: 100%;
+            max-width: 100%;
+            height: auto;
+            cursor: default;
+        }
+
+        #guideCanvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+
+        .stage-toolbar {
+            margin-top: 6px;
+            display: flex;
+            gap: 8px;
+            background: var(--bg-glass);
+            backdrop-filter: blur(12px);
+            padding: 4px 12px;
+            border-radius: 9999px;
+            border: 1px solid var(--border-subtle);
+            flex-shrink: 0;
+        }
+
+        /* Prawa kolumna: Rozsuwany Inspektor (Accordion) */
+        .panel-right {
+            background: var(--bg-surface);
+            border-left: 1px solid var(--border-subtle);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            padding: 10px 14px 140px 14px;
+            gap: 10px;
+            min-width: 0;
+            transition: opacity 0.2s;
+        }
+
+        .workspace.right-collapsed .panel-right {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .lock-banner {
+            padding: 8px 12px;
+            border-radius: var(--radius-md);
+            font-size: 11px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+
+        .lock-banner-locked {
+            background: rgba(14, 165, 233, 0.12);
+            border: 1px solid rgba(14, 165, 233, 0.3);
+            color: #38bdf8;
+        }
+
+        .lock-banner-unlocked {
+            background: rgba(236, 72, 153, 0.15);
+            border: 1px solid rgba(236, 72, 153, 0.4);
+            color: #f472b6;
+        }
+
+        /* Komponenty rozsuwane w harmonijkę (Accordion) */
+        .accordion-item {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            overflow: visible;
+            transition: border-color 0.2s;
+        }
+
+        .accordion-item.active-element {
+            border-color: var(--accent-glow);
+            box-shadow: 0 0 10px rgba(168, 85, 247, 0.2);
+        }
+
+        .accordion-header {
+            padding: 9px 12px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.03);
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            user-select: none;
+            transition: background 0.2s;
+        }
+
+        .accordion-header:hover {
+            background: rgba(255, 255, 255, 0.06);
+            color: #fff;
+        }
+
+        .accordion-header .acc-icon {
+            font-size: 10px;
+            transition: transform 0.2s;
+            color: var(--accent-cyan);
+        }
+
+        .accordion-item.collapsed .accordion-header .acc-icon {
+            transform: rotate(-90deg);
+        }
+
+        .accordion-content {
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            border-top: 1px solid var(--border-subtle);
+            overflow: visible;
+            max-height: none;
+        }
+
+        .accordion-item.collapsed .accordion-content {
+            display: none;
+        }
+
+        .field-row {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        .field-row-3 {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 6px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            min-width: 0;
+        }
+
+        .control-group label {
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .control-input, select {
+            background: #0b0c14;
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            padding: 5px 8px;
+            color: #fff;
+            font-size: 11px;
+            outline: none;
+            transition: border-color 0.2s;
+            font-family: inherit;
+            width: 100%;
+            min-width: 0;
+        }
+
+        .control-input:focus, select:focus {
+            border-color: var(--accent-glow);
+        }
+
+        .color-picker-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .color-picker-row input[type="color"] {
+            width: 28px;
+            height: 28px;
+            border-radius: 4px;
+            border: 1px solid var(--border-subtle);
+            background: transparent;
+            cursor: pointer;
+            padding: 0;
+            flex-shrink: 0;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            cursor: pointer;
+            user-select: none;
+            color: var(--text-main);
+        }
+
+        .checkbox-label input {
+            accent-color: var(--accent-primary);
+            width: 14px;
+            height: 14px;
+            flex-shrink: 0;
+        }
+
+        .range-box {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .range-box input[type="range"] {
+            flex: 1;
+            min-width: 0;
+            accent-color: var(--accent-primary);
+        }
+
+        .range-box span {
+            font-size: 11px;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-muted);
+            min-width: 38px;
+            text-align: right;
+            flex-shrink: 0;
+        }
+        .sub-box {
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: var(--radius-sm);
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .sub-title {
+            font-size: 9px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            letter-spacing: 0.05em;
+        }
+
+        .console-box {
+            background: #050608;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-subtle);
+            padding: 8px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            color: #10b981;
+            height: 80px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(8px);
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .modal-overlay.open {
+            display: flex;
+        }
+
+        .modal-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-glow);
+            border-radius: var(--radius-lg);
+            width: min(100%, 780px);
+            max-height: 92vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), var(--shadow-glow);
+            overflow: hidden;
+            animation: modalFade 0.2s ease;
+        }
+
+        @keyframes modalFade {
+            from { opacity: 0; transform: scale(0.96); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .modal-header {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--bg-elevated);
+        }
+
+        .modal-header h2 {
+            font-size: 15px;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .modal-close {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            font-size: 18px;
+            cursor: pointer;
+        }
+
+        .modal-body {
+            padding: 18px 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .modal-footer {
+            padding: 12px 20px;
+            border-top: 1px solid var(--border-subtle);
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            background: var(--bg-elevated);
+        }
+
+        .preset-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            font-size: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-right: 4px;
+            margin-bottom: 4px;
+        }
+
+        .preset-badge:hover {
+            border-color: var(--accent-cyan);
+            background: rgba(6, 182, 212, 0.15);
+        }
+
+        .tab-nav {
+            display: flex;
+            gap: 6px;
+            border-bottom: 1px solid var(--border-subtle);
+            margin-bottom: 10px;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            font-size: 12px;
+            font-weight: 600;
+            padding: 6px 12px;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+        }
+
+        .tab-btn.active {
+            color: #fff;
+            border-bottom-color: var(--accent-primary);
+        }
+
+        .code-textarea {
+            width: 100%;
+            height: 180px;
+            background: #07080d;
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 10px;
+            color: #10b981;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            resize: vertical;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--bg-glass);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--accent-glow);
+            box-shadow: var(--shadow-glow);
+            padding: 9px 16px;
+            border-radius: var(--radius-md);
+            font-size: 12px;
+            font-weight: 600;
+            color: #fff;
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 1000;
+            pointer-events: none;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Główny zwarty nagłówek -->
+    <header>
+        <div class="brand">
+            <div class="brand-badge">⚡</div>
+            <div class="brand-text">
+                <h1>IDGen Studio <span style="font-size:10px; color:var(--text-muted); font-family:'JetBrains Mono'; font-weight:500;">v0.3.0</span></h1>
+            </div>
+            <div id="modeIndicator" class="mode-indicator mode-template">
+                🌐 WZÓR (WSZYSTKIE)
+            </div>
+        </div>
+
+            <button class="btn btn-wizard" id="btnOpenConfigurator" title="Konfigurator wymiarów w mm, tła identyfikatora i bazy uczestników">
+                ⚙️ Konfigurator
+            </button>
+            <button class="btn btn-disk" id="btnExportTemplateFile" title="Pobierz pełny szablon jako plik .json na komputer">
+                💾 Zapisz na Dysk (.json)
+            </button>
+            <button class="btn btn-disk" id="btnImportTemplateTrigger" title="Wczytaj zapisany plik .json z komputera">
+                📂 Wczytaj z Dysku (.json)
+            </button>
+            <input type="file" id="inputTemplateFile" accept=".json" style="display:none">
+            
+            <button class="btn btn-save" id="btnSaveConfig" title="Zapisz bieżący szablon w projekcie">
+                💾 Zapisz w Projekcie
+            </button>
+            <button class="btn" id="btnViewA4" title="Otwórz edytor arkusza A4">
+                🖨️ Arkusz A4
+            </button>
+        </div>
+    </header>
+
+    <div class="workspace" id="mainWorkspace">
+
+        <!-- Lewa kolumna: Uczestnicy -->
+        <div class="panel-left" id="panelLeft">
+            <div class="panel-header">
+                <span>Uczestnicy (<strong id="badgeCount">0</strong>)</span>
+                <button class="toggle-btn" id="btnCollapseLeft" title="Zwiń listę uczestników">◀ Zwiń</button>
+            </div>
+            <div class="participants-list" id="participantsList"></div>
+        </div>
+
+        <!-- Scena centralna z identyfikatorem umieszczonym na samej górze -->
+        <div class="stage" id="stageCenter">
+            <!-- Pływające przyciski rozsuwania paneli, gdy są zasunięte -->
+            <button class="floating-expand-btn floating-expand-left" id="btnExpandLeft" title="Rozwiń listę uczestników">
+                ▶ Uczestnicy
+            </button>
+            <button class="floating-expand-btn floating-expand-right" id="btnExpandRight" title="Rozwiń panel właściwości">
+                Właściwości ◀
+            </button>
+
+            <div class="canvas-container" id="canvasContainer">
+                <canvas id="viewportCanvas" width="1134" height="720"></canvas>
+                <canvas id="guideCanvas" width="1134" height="720" aria-label="Zaznaczanie i przesuwanie elementów"></canvas>
+            </div>
+
+            <div class="stage-toolbar">
+                <button class="btn" id="btnPrev">← Poprzedni</button>
+                <button class="btn" id="btnNext">Następny →</button>
+                <button class="btn btn-save" id="btnDownloadCurrent">💾 Pobierz ten identyfikator (PNG)</button>
+            </div>
+        </div>
+
+        <!-- Prawa kolumna: Rozsuwany Inspektor (Accordion) -->
+        <div class="panel-right" id="panelRight">
+            <div class="panel-header" style="margin:-10px -10px 8px -10px; padding:10px 14px;">
+                <span>Właściwości & Komponenty</span>
+                <button class="toggle-btn" id="btnCollapseRight" title="Zwiń panel właściwości">Zwiń ▶</button>
+            </div>
+
+            <!-- Banner kłódki -->
+            <div class="lock-banner lock-banner-locked" id="lockBanner">
+                <span id="lockBannerText">🔒 Zablokowany: Edytujesz wspólny wzór</span>
+                <button class="btn" id="btnToggleLock" style="padding: 3px 8px; font-size: 10px;">
+                    Odblokuj ten ID
+                </button>
+            </div>
+
+            <!-- Harmonijka 1: Szablon & Wymiary w mm -->
+            <div class="accordion-item" id="accTemplate">
+                <div class="accordion-header" onclick="window.idgenStudio.toggleAccordion('accTemplate')">
+                    <span>📐 1. Szablon & Wymiary [mm]</span>
+                    <span class="acc-icon">▼</span>
+                </div>
+                <div class="accordion-content">
+                    <div class="control-group">
+                        <label>Szybkie standardy formatu:</label>
+                        <div>
+                            <span class="preset-badge" onclick="window.idgenStudio.applySizePreset(96, 61)">Kucykon (96×61 mm)</span>
+                            <span class="preset-badge" onclick="window.idgenStudio.applySizePreset(90, 57)">🐴 Ponymeet (90×57 mm)</span>
+                            <span class="preset-badge" onclick="window.idgenStudio.applySizePreset(85.6, 54)">ID-1 Karta (85.6×54 mm)</span>
+                            <span class="preset-badge" onclick="window.idgenStudio.applySizePreset(90, 50)">Wizytówka (90×50 mm)</span>
+                            <span class="preset-badge" onclick="window.idgenStudio.applySizePreset(105, 148)">A6 Pion (105×148 mm)</span>
+                        </div>
+                    </div>
+                    <div class="field-row">
+                        <div class="control-group">
+                            <label>Szerokość [mm]</label>
+                            <input type="number" class="control-input" id="tplWidthMM" value="96" step="0.5">
+                        </div>
+                        <div class="control-group">
+                            <label>Wysokość [mm]</label>
+                            <input type="number" class="control-input" id="tplHeightMM" value="61" step="0.5">
+                        </div>
+                    </div>
+                    <div class="field-row">
+                        <div class="control-group">
+                            <label>Piksele (300 DPI):</label>
+                            <span id="lblPixelsInfo" style="font-size:11px; font-family:'JetBrains Mono'; color:var(--accent-cyan); padding-top:4px;">1134 × 720 px</span>
+                        </div>
+                        <div class="control-group">
+                            <button class="btn btn-disk" id="btnApplyDimensions" style="margin-top:2px; justify-content:center;">Zastosuj wymiary</button>
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <label>Tło identyfikatora (szablon bazowy):</label>
+                        <select id="selectBackground">
+                            <option value="/data/templates/kucykon-project-bg.png">kucykon-project-bg.png (Domyślne)</option>
+                            <option value="/data/templates/kucykon-bg.png">kucykon-bg.png</option>
+                            <option value="/data/templates/kucykon-jasne-bg.png">kucykon-jasne-bg.png</option>
+                            <option value="/data/templates/kucykon-noir-bg.png">kucykon-noir-bg.png</option>
+                            <option value="/data/templates/id-template.png">id-template.png</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <button class="btn" id="btnUploadBgTrigger">📁 Wgraj własny plik tła z dysku...</button>
+                        <input type="file" id="inputUploadBg" accept="image/*" style="display:none">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kontener na dynamiczne i wyróżnione pola tekstowe (obsługiwane przez TextFieldController) -->
+            <div id="textFieldsContainer" style="display:flex; flex-direction:column; gap:10px;"></div>
+
+            <!-- Przycisk dodawania nowego pola tekstowego -->
+            <div style="margin: 4px 0 6px 0; display:flex; gap:6px;">
+                <button type="button" class="btn btn-wizard" id="btnAddFieldBtn" style="flex:1; justify-content:center; padding:7px 12px; font-size:11px;">
+                    ➕ Dodaj nowe pole do wspólnego wzoru
+                </button>
+                <button type="button" class="btn" id="btnOpenPresetsModal" title="Gotowe szablony pól i przywracanie roli/pseudonimu" style="padding:7px 10px; font-size:11px;">
+                    ⚙️
+                </button>
+            </div>
+
+            <!-- Harmonijka 3: Ramka na Zdjęcie (Avatar) -->
+            <div class="accordion-item" id="accImage">
+                <div class="accordion-header" onclick="window.idgenStudio.toggleAccordion('accImage')">
+                    <span>🖼️ 3. Ramka na Zdjęcie (Avatar)</span>
+                    <span class="acc-icon">▼</span>
+                </div>
+                <div class="accordion-content">
+                    <div class="field-row">
+                        <div class="control-group">
+                            <label>Dopasowanie (Fit)</label>
+                            <select id="selectImgFit">
+                                <option value="contain">Contain (Całość)</option>
+                                <option value="cover">Cover (Przytnij)</option>
+                            </select>
+                        </div>
+                        <div class="control-group">
+                            <label>Zaokrąglenie: <span id="lblImgRadius">0</span>px</label>
+                            <div class="range-box">
+                                <input type="range" id="sliderImgRadius" min="0" max="100" value="0">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Wymiary i Pozycja zdjęcia (skalowanie w rogach myszką!) -->
+                    <div class="field-row">
+                        <div class="control-group">
+                            <label>Szerokość Ramki: <span id="lblImgW">300</span>px</label>
+                            <div class="range-box">
+                                <input type="range" id="sliderImgW" min="12" max="700" value="300">
+                            </div>
+                        </div>
+                        <div class="control-group">
+                            <label>Wysokość Ramki: <span id="lblImgH">441</span>px</label>
+                            <div class="range-box">
+                                <input type="range" id="sliderImgH" min="12" max="700" value="441">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="field-row">
+                        <div class="control-group">
+                            <label>Pozycja X: <span id="lblImgX">779</span></label>
+                            <div class="range-box">
+                                <input type="range" id="sliderImgX" min="0" max="1200" value="779">
+                            </div>
+                        </div>
+                        <div class="control-group">
+                            <label>Pozycja Y: <span id="lblImgY">171</span></label>
+                            <div class="range-box">
+                                <input type="range" id="sliderImgY" min="0" max="800" value="171">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Ramka zdjęcia z gradientem i cieniem -->
+                    <div class="sub-box">
+                        <div class="sub-title">Styl ramki zdjęcia</div>
+                        <div class="field-row">
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="checkImgBorder" checked>
+                                Rysuj ramkę zdjęcia
+                            </label>
+                            <div class="control-group">
+                                <label>Grubość: <span id="lblImgBorderWidth">3</span>px</label>
+                                <div class="range-box">
+                                    <input type="range" id="sliderImgBorderWidth" min="1" max="15" value="3">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="field-row">
+                            <div class="control-group">
+                                <label>Kolor ramki</label>
+                                <div class="color-picker-row">
+                                    <input type="color" id="pickerImgBorderColor" value="#ffffff">
+                                    <input type="text" class="control-input" id="hexImgBorderColor" value="#ffffff">
+                                </div>
+                            </div>
+                            <div class="control-group" style="justify-content:flex-end;">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="checkImgBorderGrad">
+                                    Gradient ramki
+                                </label>
+                            </div>
+                        </div>
+                        <div id="boxImgBorderGrad" style="display:none;" class="field-row">
+                            <div class="control-group">
+                                <label>Kolor 2 ramki</label>
+                                <div class="color-picker-row">
+                                    <input type="color" id="pickerImgBorderGrad2" value="#a855f7">
+                                    <input type="text" class="control-input" id="hexImgBorderGrad2" value="#a855f7">
+                                </div>
+                            </div>
+                            <div class="control-group">
+                                <label>Kąt: <span id="lblImgBorderGradAngle">0</span>°</label>
+                                <div class="range-box">
+                                    <input type="range" id="sliderImgBorderGradAngle" min="0" max="360" value="0">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Cień ramki zdjęcia -->
+                        <label class="checkbox-label" style="margin-top:4px;">
+                            <input type="checkbox" id="checkImgBorderShadow">
+                            Cień ramki zdjęcia (Drop shadow)
+                        </label>
+                        <div id="boxImgBorderShadow" style="display:none;">
+                            <div class="field-row">
+                                <div class="control-group">
+                                    <label>Kolor cienia</label>
+                                    <div class="color-picker-row">
+                                        <input type="color" id="pickerImgBorderShadowColor" value="#000000">
+                                        <input type="text" class="control-input" id="hexImgBorderShadowColor" value="#000000">
+                                    </div>
+                                </div>
+                                <div class="control-group">
+                                    <label>Blur: <span id="lblImgBorderShadowBlur">6</span>px</label>
+                                    <div class="range-box">
+                                        <input type="range" id="sliderImgBorderShadowBlur" min="0" max="30" value="6">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Harmonijka 6: Nakładka Retro (Multiplier) -->
+            <div class="accordion-item" id="accMultiplier">
+                <div class="accordion-header" onclick="window.idgenStudio.toggleAccordion('accMultiplier')">
+                    <span>🎞️ 6. Nakładka Retro & Multiplier</span>
+                    <span class="acc-icon">▼</span>
+                </div>
+                <div class="accordion-content">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="checkMultiplier" checked>
+                        Włącz papierową teksturę (Multiplier)
+                    </label>
+                    <div class="control-group">
+                        <label>Przezroczystość: <span id="lblMultiplierOpacity">100</span>%</label>
+                        <div class="range-box">
+                            <input type="range" id="sliderMultiplierOpacity" min="0" max="100" value="100">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Harmonijka 7: Terminal / Status silnika -->
+            <div class="accordion-item" id="accTerminal">
+                <div class="accordion-header" onclick="window.idgenStudio.toggleAccordion('accTerminal')">
+                    <span>💻 7. Terminal & Logi Silnika JS</span>
+                    <span class="acc-icon">▼</span>
+                </div>
+                <div class="accordion-content">
+                    <div class="console-box" id="engineConsole">[IDGen Engine Ready] Deterministyczny silnik JS zainicjalizowany.</div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- MODAL: Główny Konfigurator Identyfikatora -->
+    <div class="modal-overlay" id="modalConfigurator">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2>⚙️ Konfigurator Identyfikatora</h2>
+                <button class="modal-close" onclick="window.idgenStudio.closeModal('modalConfigurator')">✕</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size:12px; color:var(--text-muted); margin-bottom:4px;">
+                    Skonfiguruj format fizyczny, wybierz obrazek z dysku na bazę oraz wczytaj bazę uczestników JSON:
+                </p>
+
+                <!-- KROK 1: Rozmiary identyfikatora -->
+                <div class="sub-box">
+                    <div class="sub-title">1. Wymiary fizyczne identyfikatora w milimetrach [mm]</div>
+                    <div style="margin-bottom:6px;">
+                        <span class="preset-badge" onclick="window.idgenStudio.wizardSetSize(96, 61)">🦄 Kucykon (96×61 mm)</span>
+                        <span class="preset-badge" onclick="window.idgenStudio.wizardSetSize(90, 57)">🐴 Ponymeet (90×57 mm)</span>
+                        <span class="preset-badge" onclick="window.idgenStudio.wizardSetSize(85.6, 54)">💳 Karta ID-1 (85.6×54 mm)</span>
+                        <span class="preset-badge" onclick="window.idgenStudio.wizardSetSize(90, 50)">📇 Wizytówka (90×50 mm)</span>
+                        <span class="preset-badge" onclick="window.idgenStudio.wizardSetSize(105, 148)">📄 Format A6 (105×148 mm)</span>
+                        <span class="preset-badge" onclick="window.idgenStudio.wizardSetSize(80, 80)">📱 Kwadrat (80×80 mm)</span>
+                    </div>
+                    <div class="field-row">
+                        <div class="control-group">
+                            <label>Szerokość [mm]</label>
+                            <input type="number" class="control-input" id="wizWidthMM" value="96" step="0.5">
+                        </div>
+                        <div class="control-group">
+                            <label>Wysokość [mm]</label>
+                            <input type="number" class="control-input" id="wizHeightMM" value="61" step="0.5">
+                        </div>
+                    </div>
+                    <div style="font-size:11px; color:var(--accent-cyan); font-family:'JetBrains Mono'; margin-top:4px; display:flex; justify-content:space-between; align-items:center;">
+                        <span>Piksele przy 300 DPI: <strong id="wizPixelsInfo">1134 × 720 px</strong></span>
+                    </div>
+                </div>
+
+                <!-- KROK 2: Obraz bazowy (Tło identyfikatora) -->
+                <div class="sub-box">
+                    <div class="sub-title">2. Obrazek bazowy (Tło identyfikatora)</div>
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <div style="display:flex; gap:10px; align-items:center;">
+                            <button type="button" class="btn btn-save" id="btnWizPickBgFromDisk" style="flex:1; justify-content:center; padding:8px 14px;">
+                                📁 Wybierz obrazek z dysku na bazę identyfikatora...
+                            </button>
+                            <input type="file" id="wizBgFileInput" accept="image/png,image/jpeg,image/webp,image/svg+xml" style="display:none">
+                        </div>
+                        
+                        <div style="display:flex; gap:10px; align-items:center; background:rgba(0,0,0,0.3); padding:8px; border-radius:var(--radius-sm); border:1px solid var(--border-subtle);">
+                            <img id="wizBgThumbnail" src="" style="width:70px; height:45px; object-fit:contain; background:#111; border-radius:4px; border:1px solid #444;" alt="Miniatura tła">
+                            <div style="flex:1; min-width:0;">
+                                <div style="font-size:11px; font-weight:700; color:#fff;" id="wizBgCurrentLabel">Wybrane tło</div>
+                                <div style="font-size:10px; color:var(--text-muted); word-break:break-all;" id="wizBgCurrentPath">kucykon-project-bg.png</div>
+                            </div>
+                        </div>
+
+                        <div class="control-group">
+                            <label>Lub wybierz z gotowych szablonów w projekcie:</label>
+                            <select id="wizSelectBg">
+                                <option value="/data/templates/kucykon-project-bg.png">kucykon-project-bg.png</option>
+                                <option value="/data/templates/kucykon-bg.png">kucykon-bg.png</option>
+                                <option value="/data/templates/kucykon-jasne-bg.png">kucykon-jasne-bg.png</option>
+                                <option value="/data/templates/kucykon-noir-bg.png">kucykon-noir-bg.png</option>
+                                <option value="/data/templates/id-template.png">id-template.png</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KROK 3: Skąd ma wczytać plik JSON (Baza uczestników) -->
+                <div class="sub-box">
+                    <div class="sub-title">3. Baza uczestników (Plik JSON) — Skąd wczytać dane</div>
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <div style="display:flex; gap:10px;">
+                            <button type="button" class="btn btn-ai" id="btnWizPickJsonFromDisk" style="flex:1; justify-content:center; padding:8px 14px;">
+                                📁 Wybierz plik JSON z dysku...
+                            </button>
+                            <input type="file" id="wizJsonFileInput" accept=".json" style="display:none">
+                        </div>
+
+                        <div style="display:flex; gap:8px; align-items:center;">
+                            <input type="text" class="control-input" id="wizJsonServerPath" value="data/database.json" placeholder="Ścieżka na serwerze, np. data/database.json" style="flex:1;">
+                            <button type="button" class="btn" id="btnWizLoadFromServer" style="flex-shrink:0;">
+                                🔄 Wczytaj z serwera
+                            </button>
+                        </div>
+
+                        <div id="wizJsonStatus" style="font-size:11px; color:#10b981;">
+                            Aktywna baza: <strong id="wizJsonCount">0</strong> uczestników
+                        </div>
+
+                        <!-- Opcja ręcznego wklejenia lub promptu AI -->
+                        <div style="margin-top:6px; border-top:1px solid rgba(255,255,255,0.08); padding-top:8px;">
+                            <div class="tab-nav" style="margin-bottom:8px;">
+                                <button type="button" class="tab-btn active" id="tabBtnWizPaste" onclick="window.idgenStudio.switchWizJsonTab('paste')">📝 Wklej kod JSON ręcznie</button>
+                                <button type="button" class="tab-btn" id="tabBtnWizPrompt" onclick="window.idgenStudio.switchWizJsonTab('prompt')">🤖 Prompt dla Agenta AI / Format JSON</button>
+                            </div>
+
+                            <div id="wizTabPaste">
+                                <textarea class="code-textarea" id="wizPasteJsonArea" style="height:90px;" placeholder="Wklej tutaj tablicę obiektów uczestników [ { &quot;nick&quot;: &quot;...&quot; }, ... ]"></textarea>
+                                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
+                                    <button type="button" class="btn btn-save" id="btnWizApplyPastedJson" style="font-size:10px; padding:4px 10px;">
+                                        🚀 Załaduj wklejony JSON
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div id="wizTabPrompt" style="display:none;">
+                                <textarea class="code-textarea" id="wizAgentPromptArea" style="height:120px;" readonly></textarea>
+                                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
+                                    <button type="button" class="btn btn-ai" id="btnWizCopyPrompt" style="font-size:10px; padding:4px 10px;">
+                                        📋 Kopiuj Prompt dla AI
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KROK 4: Domyślne pola -->
+                <div class="sub-box">
+                    <div class="sub-title">4. Domyślne elementy w szablonie</div>
+                    <div style="display:flex; flex-direction:column; gap:6px; font-size:12px;">
+                        <label class="checkbox-label"><input type="checkbox" id="wizFieldNick" checked disabled> Pseudonim / Nick (wymagany)</label>
+                        <label class="checkbox-label"><input type="checkbox" id="wizFieldImage" checked> Ramka ze zdjęciem / Avatar</label>
+                        <label class="checkbox-label"><input type="checkbox" id="wizFieldRole" checked> Status / Rola (`text_uczestnik`)</label>
+                        <label class="checkbox-label"><input type="checkbox" id="wizFieldMultiplier" checked> Nakładka retro (papierowy multiplier)</label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" onclick="window.idgenStudio.closeModal('modalConfigurator')">Anuluj</button>
+                <button class="btn btn-save" id="btnApplyConfigurator">💾 Zastosuj konfigurację</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal dodawania nowego pola -->
+    <div class="modal-overlay" id="modalAddField">
+        <div class="modal-card" style="width:min(100%, 420px);">
+            <div class="modal-header">
+                <h2>➕ Dodaj nowe pole tekstowe</h2>
+                <button class="modal-close" onclick="window.idgenStudio.closeModal('modalAddField')">✕</button>
+            </div>
+            <div class="modal-body">
+                <div style="margin-bottom:8px;">
+                    <span style="font-size:10px; color:var(--text-muted); display:block; margin-bottom:4px;">Szybkie szablony (w tym przywrócenie pól):</span>
+                    <div style="display:flex; flex-wrap:wrap; gap:4px;">
+                        <span class="preset-badge" onclick="window.idgenStudio.presetAddField('Pseudonim', 'nick', 'UCZESTNIK')">👤 Pseudonim (Nick)</span>
+                        <span class="preset-badge" onclick="window.idgenStudio.presetAddField('Status / Rola', 'role', 'UCZESTNIK')">🏷️ Status / Rola</span>
+                        <span class="preset-badge" onclick="window.idgenStudio.presetAddField('Miejscowość', 'city', 'Warszawa')">📍 Miejscowość</span>
+                        <span class="preset-badge" onclick="window.idgenStudio.presetAddField('Numer ID', 'badge_id', '001')">🔢 Numer ID</span>
+                    </div>
+                </div>
+                <div class="control-group">
+                    <label>Etykieta pola (nazwa)</label>
+                    <input type="text" class="control-input" id="newFieldName" placeholder="np. Miasto, Numer ID, Klub...">
+                </div>
+                <div class="control-group">
+                    <label>Tekst domyślny</label>
+                    <input type="text" class="control-input" id="newFieldDefault" placeholder="np. WARSZAWA">
+                </div>
+                <div class="control-group">
+                    <label>Klucz w JSON uczestnika (opcjonalnie)</label>
+                    <input type="text" class="control-input" id="newFieldKey" placeholder="np. miasto, conbook_id...">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" onclick="window.idgenStudio.closeModal('modalAddField')">Anuluj</button>
+                <button class="btn btn-save" id="btnConfirmAddField">Dodaj pole</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast">Operacja zakończona sukcesem</div>
+
+    <script src="js/editor-model.js"></script>
+    <script>
+        class TextFieldController {
+            constructor(app, key, options = {}) {
+                this.app = app;
+                this.key = key;
+                this.isNick = key === 'nick';
+                this.isRole = key === 'role' || key === 'text_uczestnik';
+                this.isSpecial = this.isNick || this.isRole;
+                this.label = options.label || (this.isNick ? '👤 1. Pseudonim (Nick)' : this.isRole ? '🏷️ 2. Status / Rola' : `🧩 Pole: ${key.replace(/^text_/, '')}`);
+                this.defaultJsonField = options.field || (this.isNick ? 'nick' : this.isRole ? 'role' : key.replace(/^text_/, ''));
+                this.id = `tf_${this.key.replace(/[^a-zA-Z0-9_]/g, '_')}`;
+            }
+
+            getConfig() {
+                return this.app.state?.elements[this.key] || {};
+            }
+
+            setProperty(prop, value) {
+                if (!this.app.state) return;
+                const numericProps = ['x', 'y', 'width', 'height', 'rotation', 'fontSize', 'padding', 'borderWidth', 'borderRadius', 'shadowBlur', 'shadowOffsetX', 'shadowOffsetY', 'gradientAngle', 'borderGradientAngle', 'borderShadowBlur'];
+                const cleanValue = numericProps.includes(prop) ? (Number(value) || 0) : value;
+                this.app.state.setElementProperty(this.key, prop, cleanValue);
+                this.app.drawGuides();
+                this.app.queuePreview();
+            }
+
+            getEffectiveValue(participant = this.app.state?.participant) {
+                if (!participant) return '';
+                const cfg = this.getConfig();
+                const fieldKey = cfg.field || this.defaultJsonField;
+                if (fieldKey && participant[fieldKey] !== undefined && participant[fieldKey] !== '') {
+                    return String(participant[fieldKey]);
+                }
+                if (this.isRole) {
+                    if (participant.text_uczestnik !== undefined && participant.text_uczestnik !== '') return String(participant.text_uczestnik);
+                    if (participant.vip !== undefined) return participant.vip === 'Tak' ? 'VIP' : 'UCZESTNIK';
+                }
+                return cfg.text ?? (this.isNick ? participant.nick ?? 'UCZESTNIK' : 'UCZESTNIK');
+            }
+
+            renderHtml(isCollapsed = false) {
+                const id = this.id;
+                const k = this.key;
+                const cfg = this.getConfig();
+                const isNick = this.isNick;
+                const isRole = this.isRole;
+
+                const effectiveText = this.getEffectiveValue();
+                const jsonField = cfg.field ?? this.defaultJsonField;
+                const defaultText = cfg.text ?? (isNick ? 'Sparkle Star' : 'UCZESTNIK');
+                const fontSize = cfg.fontSize ?? (isNick ? 52 : isRole ? 40 : 28);
+                const fontColor = cfg.fontColor ?? (isNick ? '#ff2f2f' : isRole ? '#2fa0ff' : '#ffffff');
+                const rotation = cfg.rotation ?? (isNick ? -5 : 0);
+                const textAlign = cfg.textAlign ?? (isNick ? 'center' : isRole ? 'center' : 'left');
+                const autoFit = cfg.autoFit ? 'checked' : '';
+
+                // Ramka
+                const showBorder = cfg.showBorder !== false && (isNick ? cfg.showNickBorder !== false : cfg.showBorder === true);
+                const borderWidth = cfg.borderWidth ?? (isNick ? cfg.nickBorderWidth ?? 3 : 2);
+                const borderColor = cfg.borderColor ?? (isNick ? cfg.nickBorderColor ?? '#ff2c27' : '#2fa0ff');
+                const borderRadius = cfg.borderRadius ?? 0;
+
+                // Gradient tekstu
+                const gradientEnabled = !!cfg.gradientEnabled;
+                const gradientColor2 = cfg.gradientColor2 ?? '#f59e0b';
+                const gradientAngle = cfg.gradientAngle ?? 0;
+
+                // Cień tekstu
+                const shadowEnabled = !!cfg.shadowEnabled;
+                const shadowColor = cfg.shadowColor ?? '#000000';
+                const shadowBlur = cfg.shadowBlur ?? 4;
+                const shadowOx = cfg.shadowOffsetX ?? 2;
+                const shadowOy = cfg.shadowOffsetY ?? 2;
+
+                // Gradient ramki
+                const bgradEnabled = !!cfg.borderGradientEnabled;
+                const bgradColor2 = cfg.borderGradientColor2 ?? '#ec4899';
+                const bgradAngle = cfg.borderGradientAngle ?? 0;
+
+                // Cień ramki
+                const bshadowEnabled = !!cfg.borderShadowEnabled;
+                const bshadowColor = cfg.borderShadowColor ?? '#000000';
+                const bshadowBlur = cfg.borderShadowBlur ?? 4;
+
+                // Geometria
+                const geo = IDGenEditor.geometryForElement(k, cfg) || { x: 50, y: 100, width: 300, height: 60 };
+
+                return `
+                <div class="accordion-item ${isCollapsed ? 'collapsed' : ''}" id="acc_${id}">
+                    <div class="accordion-header" onclick="window.idgenStudio.toggleFieldAccordion('${k}')">
+                        <span>${this.label}</span>
+                        <span class="acc-icon">${isCollapsed ? '▶' : '▼'}</span>
+                    </div>
+                    <div class="accordion-content">
+                        <!-- Wartość i mapowanie z JSON -->
+                        <div class="sub-box">
+                            <div class="sub-title">Zawartość & Źródło danych (JSON)</div>
+                            <div class="field-row">
+                                <div class="control-group">
+                                    <label>Klucz w JSON:</label>
+                                    <input type="text" class="control-input" id="${id}_field" value="${jsonField}" placeholder="np. nick, role, city">
+                                </div>
+                                <div class="control-group">
+                                    <label>Tekst domyślny:</label>
+                                    <input type="text" class="control-input" id="${id}_text" value="${defaultText}">
+                                </div>
+                            </div>
+                            <div style="font-size:10px; color:var(--text-muted); margin-top:2px;">
+                                Wartość dla wybranego ID: <strong id="${id}_preview_val" style="color:var(--accent-cyan);">${effectiveText}</strong>
+                            </div>
+                        </div>
+
+                        <!-- Czcionka i rozmiar -->
+                        <div class="field-row">
+                            <div class="control-group">
+                                <label>Czcionka:</label>
+                                <select id="${id}_font" class="font-select-field"></select>
+                            </div>
+                            <div class="control-group">
+                                <label>Wyrównanie:</label>
+                                <select id="${id}_align">
+                                    <option value="left" ${textAlign === 'left' ? 'selected' : ''}>Lewo</option>
+                                    <option value="center" ${textAlign === 'center' ? 'selected' : ''}>Środek</option>
+                                    <option value="right" ${textAlign === 'right' ? 'selected' : ''}>Prawo</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="field-row">
+                            <div class="control-group">
+                                <label>Rozmiar: <span id="${id}_lbl_size">${fontSize}</span>px</label>
+                                <div class="range-box">
+                                    <input type="range" id="${id}_size" min="10" max="150" value="${fontSize}">
+                                    <span id="${id}_val_size">${fontSize}</span>
+                                </div>
+                            </div>
+                            <div class="control-group">
+                                <label>Kąt obrotu: <span id="${id}_lbl_rot">${rotation}</span>°</label>
+                                <div class="range-box">
+                                    <input type="range" id="${id}_rot" min="-180" max="180" value="${rotation}">
+                                    <span id="${id}_val_rot">${rotation}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="field-row">
+                            <div class="control-group">
+                                <label class="checkbox-label" style="margin-top:4px;">
+                                    <input type="checkbox" id="${id}_autofit" ${autoFit}>
+                                    Auto-dopasowanie do ramki (AutoFit)
+                                </label>
+                            </div>
+                            <div class="control-group">
+                                <label>Padding: <span id="${id}_lbl_pad">${cfg.padding ?? 0}</span>px</label>
+                                <div class="range-box">
+                                    <input type="range" id="${id}_pad" min="0" max="40" value="${cfg.padding ?? 0}">
+                                    <span id="${id}_val_pad">${cfg.padding ?? 0}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Kolor tekstu & Gradient -->
+                        <div class="sub-box">
+                            <div class="sub-title">Kolor & Gradient tekstu</div>
+                            <div class="control-group">
+                                <label>Kolor tekstu:</label>
+                                <div class="color-picker-row">
+                                    <input type="color" id="${id}_color" value="${fontColor}">
+                                    <input type="text" class="control-input" id="${id}_hex_color" value="${fontColor}" maxlength="7">
+                                </div>
+                            </div>
+                            <label class="checkbox-label" style="margin-top:6px;">
+                                <input type="checkbox" id="${id}_grad_check" ${gradientEnabled ? 'checked' : ''}>
+                                Gradient tekstu
+                            </label>
+                            <div id="${id}_box_grad" class="field-row" style="${gradientEnabled ? '' : 'display:none;'} margin-top:6px;">
+                                <div class="control-group">
+                                    <label>Drugi kolor:</label>
+                                    <div class="color-picker-row">
+                                        <input type="color" id="${id}_grad_c2" value="${gradientColor2}">
+                                        <input type="text" class="control-input" id="${id}_hex_grad_c2" value="${gradientColor2}" maxlength="7">
+                                    </div>
+                                </div>
+                                <div class="control-group">
+                                    <label>Kąt: <span id="${id}_lbl_grad_a">${gradientAngle}</span>°</label>
+                                    <div class="range-box">
+                                        <input type="range" id="${id}_grad_a" min="0" max="360" value="${gradientAngle}">
+                                        <span id="${id}_val_grad_a">${gradientAngle}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Cień tekstu -->
+                        <div class="sub-box">
+                            <div class="sub-title">Cień tekstu</div>
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="${id}_shadow_check" ${shadowEnabled ? 'checked' : ''}>
+                                Włącz cień tekstu
+                            </label>
+                            <div id="${id}_box_shadow" style="${shadowEnabled ? '' : 'display:none;'} margin-top:6px; display:flex; flex-direction:column; gap:6px;">
+                                <div class="control-group">
+                                    <label>Kolor cienia:</label>
+                                    <div class="color-picker-row">
+                                        <input type="color" id="${id}_shadow_color" value="${shadowColor}">
+                                        <input type="text" class="control-input" id="${id}_hex_shadow_color" value="${shadowColor}" maxlength="7">
+                                    </div>
+                                </div>
+                                <div class="field-row">
+                                    <div class="control-group">
+                                        <label>Rozmycie (Blur): <span id="${id}_lbl_shadow_b">${shadowBlur}</span>px</label>
+                                        <div class="range-box">
+                                            <input type="range" id="${id}_shadow_b" min="0" max="30" value="${shadowBlur}">
+                                            <span id="${id}_val_shadow_b">${shadowBlur}</span>
+                                        </div>
+                                    </div>
+                                    <div class="control-group">
+                                        <label>Przesunięcie X / Y [px]:</label>
+                                        <div style="display:flex; gap:6px;">
+                                            <input type="number" class="control-input" id="${id}_shadow_ox" value="${shadowOx}" style="width:50%;">
+                                            <input type="number" class="control-input" id="${id}_shadow_oy" value="${shadowOy}" style="width:50%;">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Ramka tekstu (Obramowanie) -->
+                        <div class="sub-box">
+                            <div class="sub-title">Ramka tekstu (Obramowanie)</div>
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="${id}_border_check" ${showBorder ? 'checked' : ''}>
+                                Rysuj ramkę tekstu
+                            </label>
+                            <div id="${id}_box_border" style="${showBorder ? '' : 'display:none;'} margin-top:6px; display:flex; flex-direction:column; gap:8px;">
+                                <div class="field-row">
+                                    <div class="control-group">
+                                        <label>Grubość ramki: <span id="${id}_lbl_border_w">${borderWidth}</span>px</label>
+                                        <div class="range-box">
+                                            <input type="range" id="${id}_border_w" min="1" max="25" value="${borderWidth}">
+                                            <span id="${id}_val_border_w">${borderWidth}</span>
+                                        </div>
+                                    </div>
+                                    <div class="control-group">
+                                        <label>Zaokrąglenie: <span id="${id}_lbl_border_r">${borderRadius}</span>px</label>
+                                        <div class="range-box">
+                                            <input type="range" id="${id}_border_r" min="0" max="40" value="${borderRadius}">
+                                            <span id="${id}_val_border_r">${borderRadius}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="control-group">
+                                    <label>Kolor ramki:</label>
+                                    <div class="color-picker-row">
+                                        <input type="color" id="${id}_border_color" value="${borderColor}">
+                                        <input type="text" class="control-input" id="${id}_hex_border_color" value="${borderColor}" maxlength="7">
+                                    </div>
+                                </div>
+
+                                <!-- Gradient ramki -->
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="${id}_bgrad_check" ${bgradEnabled ? 'checked' : ''}>
+                                    Gradient ramki
+                                </label>
+                                <div id="${id}_box_bgrad" class="field-row" style="${bgradEnabled ? '' : 'display:none;'}">
+                                    <div class="control-group">
+                                        <label>Drugi kolor:</label>
+                                        <div class="color-picker-row">
+                                            <input type="color" id="${id}_bgrad_c2" value="${bgradColor2}">
+                                            <input type="text" class="control-input" id="${id}_hex_bgrad_c2" value="${bgradColor2}" maxlength="7">
+                                        </div>
+                                    </div>
+                                    <div class="control-group">
+                                        <label>Kąt: <span id="${id}_lbl_bgrad_a">${bgradAngle}</span>°</label>
+                                        <div class="range-box">
+                                            <input type="range" id="${id}_bgrad_a" min="0" max="360" value="${bgradAngle}">
+                                            <span id="${id}_val_bgrad_a">${bgradAngle}</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Cień ramki -->
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="${id}_bshadow_check" ${bshadowEnabled ? 'checked' : ''}>
+                                    Cień ramki (Drop shadow)
+                                </label>
+                                <div id="${id}_box_bshadow" class="field-row" style="${bshadowEnabled ? '' : 'display:none;'}">
+                                    <div class="control-group">
+                                        <label>Kolor cienia:</label>
+                                        <div class="color-picker-row">
+                                            <input type="color" id="${id}_bshadow_color" value="${bshadowColor}">
+                                            <input type="text" class="control-input" id="${id}_hex_bshadow_color" value="${bshadowColor}" maxlength="7">
+                                        </div>
+                                    </div>
+                                    <div class="control-group">
+                                        <label>Rozmycie: <span id="${id}_lbl_bshadow_b">${bshadowBlur}</span>px</label>
+                                        <div class="range-box">
+                                            <input type="range" id="${id}_bshadow_b" min="0" max="30" value="${bshadowBlur}">
+                                            <span id="${id}_val_bshadow_b">${bshadowBlur}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Wymiary i Pozycja na identyfikatorze -->
+                        <div class="sub-box">
+                            <div class="sub-title">Wymiary & Pozycja na identyfikatorze [px]</div>
+                            <div class="field-row">
+                                <div class="control-group">
+                                    <label>Szerokość (W): <span id="${id}_lbl_w">${geo.width}</span>px</label>
+                                    <div class="range-box">
+                                        <input type="range" id="${id}_w" min="20" max="1100" value="${geo.width}">
+                                        <span id="${id}_val_w">${geo.width}</span>
+                                    </div>
+                                </div>
+                                <div class="control-group">
+                                    <label>Wysokość (H): <span id="${id}_lbl_h">${geo.height}</span>px</label>
+                                    <div class="range-box">
+                                        <input type="range" id="${id}_h" min="15" max="600" value="${geo.height}">
+                                        <span id="${id}_val_h">${geo.height}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="field-row">
+                                <div class="control-group">
+                                    <label>Pozycja X: <span id="${id}_lbl_x">${geo.x}</span></label>
+                                    <div class="range-box">
+                                        <input type="range" id="${id}_x" min="-100" max="1100" value="${geo.x}">
+                                        <span id="${id}_val_x">${geo.x}</span>
+                                    </div>
+                                </div>
+                                <div class="control-group">
+                                    <label>Pozycja Y: <span id="${id}_lbl_y">${geo.y}</span></label>
+                                    <div class="range-box">
+                                        <input type="range" id="${id}_y" min="-50" max="700" value="${geo.y}">
+                                        <span id="${id}_val_y">${geo.y}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; margin-top:8px;">
+                            <button type="button" class="btn" style="color:#ef4444; border-color:rgba(239,68,68,0.3); font-size:11px; padding:4px 10px;" onclick="window.idgenStudio.removeTextField('${k}')">
+                                🗑️ Usuń to pole (${this.label})
+                            </button>
+                        </div>
+                </div>
+                `;
+            }
+
+            bindEvents() {
+                const id = this.id;
+                const k = this.key;
+                const isNick = this.isNick;
+
+                const fontSel = document.getElementById(`${id}_font`);
+                if (fontSel) {
+                    fontSel.innerHTML = '';
+                    const curFont = this.getConfig().fontFamily || (isNick ? 'Arial' : 'zai Olivetti-Underwood Studio 21 Typewriter');
+                    for (const fontItem of this.app.fonts) {
+                        const fontName = typeof fontItem === 'object' ? fontItem.name : String(fontItem);
+                        if (!fontName) continue;
+                        const opt = document.createElement('option');
+                        opt.value = fontName;
+                        opt.textContent = fontName;
+                        fontSel.appendChild(opt);
+                    }
+                    if (curFont && !Array.from(fontSel.options).some(o => o.value === curFont)) {
+                        const opt = document.createElement('option');
+                        opt.value = curFont;
+                        opt.textContent = this.app.fontAliases[curFont] ? `${curFont} (→ ${this.app.fontAliases[curFont]})` : curFont;
+                        fontSel.appendChild(opt);
+                    }
+                    fontSel.value = curFont;
+                    fontSel.onchange = (e) => this.setProperty('fontFamily', e.target.value);
+                }
+
+                const bindRange = (rangeId, prop, labelId, valId) => {
+                    const el = document.getElementById(rangeId);
+                    if (!el) return;
+                    el.oninput = (e) => {
+                        const num = Number(e.target.value);
+                        const lbl = document.getElementById(labelId);
+                        const val = document.getElementById(valId);
+                        if (lbl) lbl.textContent = num;
+                        if (val) val.textContent = num;
+                        this.setProperty(prop, num);
+                    };
+                };
+
+                const bindColor = (pickerId, hexId, prop) => {
+                    const pick = document.getElementById(pickerId);
+                    const hex = document.getElementById(hexId);
+                    if (pick && hex) {
+                        pick.oninput = (e) => {
+                            hex.value = e.target.value;
+                            this.setProperty(prop, e.target.value);
+                        };
+                        hex.oninput = (e) => {
+                            if (/^#[0-9a-f]{6}$/i.test(e.target.value)) {
+                                pick.value = e.target.value;
+                                this.setProperty(prop, e.target.value);
+                            }
+                        };
+                    }
+                };
+
+                const fieldInp = document.getElementById(`${id}_field`);
+                if (fieldInp) fieldInp.oninput = (e) => {
+                    this.setProperty('field', e.target.value);
+                    this.updatePreviewLabel();
+                };
+
+                const textInp = document.getElementById(`${id}_text`);
+                if (textInp) textInp.oninput = (e) => {
+                    this.setProperty('text', e.target.value);
+                    this.updatePreviewLabel();
+                };
+
+                bindRange(`${id}_size`, 'fontSize', `${id}_lbl_size`, `${id}_val_size`);
+                bindRange(`${id}_rot`, 'rotation', `${id}_lbl_rot`, `${id}_val_rot`);
+                bindRange(`${id}_pad`, 'padding', `${id}_lbl_pad`, `${id}_val_pad`);
+
+                const alignSel = document.getElementById(`${id}_align`);
+                if (alignSel) alignSel.onchange = (e) => this.setProperty('textAlign', e.target.value);
+
+                const autoFitChk = document.getElementById(`${id}_autofit`);
+                if (autoFitChk) autoFitChk.onchange = (e) => this.setProperty('autoFit', e.target.checked);
+
+                bindColor(`${id}_color`, `${id}_hex_color`, 'fontColor');
+                bindColor(`${id}_grad_c2`, `${id}_hex_grad_c2`, 'gradientColor2');
+                bindRange(`${id}_grad_a`, 'gradientAngle', `${id}_lbl_grad_a`, `${id}_val_grad_a`);
+
+                const gradChk = document.getElementById(`${id}_grad_check`);
+                if (gradChk) gradChk.onchange = (e) => {
+                    document.getElementById(`${id}_box_grad`).style.display = e.target.checked ? 'grid' : 'none';
+                    this.setProperty('gradientEnabled', e.target.checked);
+                };
+
+                bindColor(`${id}_shadow_color`, `${id}_hex_shadow_color`, 'shadowColor');
+                bindRange(`${id}_shadow_b`, 'shadowBlur', `${id}_lbl_shadow_b`, `${id}_val_shadow_b`);
+
+                const shadowOx = document.getElementById(`${id}_shadow_ox`);
+                if (shadowOx) shadowOx.oninput = (e) => this.setProperty('shadowOffsetX', Number(e.target.value));
+
+                const shadowOy = document.getElementById(`${id}_shadow_oy`);
+                if (shadowOy) shadowOy.oninput = (e) => this.setProperty('shadowOffsetY', Number(e.target.value));
+
+                const shadowChk = document.getElementById(`${id}_shadow_check`);
+                if (shadowChk) shadowChk.onchange = (e) => {
+                    document.getElementById(`${id}_box_shadow`).style.display = e.target.checked ? 'flex' : 'none';
+                    this.setProperty('shadowEnabled', e.target.checked);
+                };
+
+                bindRange(`${id}_border_w`, isNick ? 'nickBorderWidth' : 'borderWidth', `${id}_lbl_border_w`, `${id}_val_border_w`);
+                bindRange(`${id}_border_r`, 'borderRadius', `${id}_lbl_border_r`, `${id}_val_border_r`);
+                bindColor(`${id}_border_color`, `${id}_hex_border_color`, isNick ? 'nickBorderColor' : 'borderColor');
+
+                const borderChk = document.getElementById(`${id}_border_check`);
+                if (borderChk) borderChk.onchange = (e) => {
+                    document.getElementById(`${id}_box_border`).style.display = e.target.checked ? 'flex' : 'none';
+                    this.setProperty(isNick ? 'showNickBorder' : 'showBorder', e.target.checked);
+                };
+
+                bindColor(`${id}_bgrad_c2`, `${id}_hex_bgrad_c2`, 'borderGradientColor2');
+                bindRange(`${id}_bgrad_a`, 'borderGradientAngle', `${id}_lbl_bgrad_a`, `${id}_val_bgrad_a`);
+
+                const bgradChk = document.getElementById(`${id}_bgrad_check`);
+                if (bgradChk) bgradChk.onchange = (e) => {
+                    document.getElementById(`${id}_box_bgrad`).style.display = e.target.checked ? 'grid' : 'none';
+                    this.setProperty('borderGradientEnabled', e.target.checked);
+                };
+
+                bindColor(`${id}_bshadow_color`, `${id}_hex_bshadow_color`, 'borderShadowColor');
+                bindRange(`${id}_bshadow_b`, 'borderShadowBlur', `${id}_lbl_bshadow_b`, `${id}_val_bshadow_b`);
+
+                const bshadowChk = document.getElementById(`${id}_bshadow_check`);
+                if (bshadowChk) bshadowChk.onchange = (e) => {
+                    document.getElementById(`${id}_box_bshadow`).style.display = e.target.checked ? 'flex' : 'none';
+                    this.setProperty('borderShadowEnabled', e.target.checked);
+                };
+
+                bindRange(`${id}_w`, 'width', `${id}_lbl_w`, `${id}_val_w`);
+                bindRange(`${id}_h`, 'height', `${id}_lbl_h`, `${id}_val_h`);
+                bindRange(`${id}_x`, 'x', `${id}_lbl_x`, `${id}_val_x`);
+                bindRange(`${id}_y`, 'y', `${id}_lbl_y`, `${id}_val_y`);
+            }
+
+            updatePreviewLabel() {
+                const lbl = document.getElementById(`${this.id}_preview_val`);
+                if (lbl) lbl.textContent = this.getEffectiveValue();
+            }
+
+            populate() {
+                const id = this.id;
+                const k = this.key;
+                const cfg = this.getConfig();
+                const isNick = this.isNick;
+                const isRole = this.isRole;
+                const setVal = (elId, val) => {
+                    const el = document.getElementById(elId);
+                    if (el) el.value = val;
+                };
+                const setTxt = (elId, val) => {
+                    const el = document.getElementById(elId);
+                    if (el) el.textContent = val;
+                };
+
+                setVal(`${id}_field`, cfg.field ?? this.defaultJsonField);
+                setVal(`${id}_text`, cfg.text ?? (isNick ? 'Sparkle Star' : 'UCZESTNIK'));
+                this.updatePreviewLabel();
+
+                const fontSize = cfg.fontSize ?? (isNick ? 52 : isRole ? 40 : 28);
+                setVal(`${id}_size`, fontSize);
+                setTxt(`${id}_lbl_size`, fontSize);
+                setTxt(`${id}_val_size`, fontSize);
+
+                const rot = cfg.rotation ?? (isNick ? -5 : 0);
+                setVal(`${id}_rot`, rot);
+                setTxt(`${id}_lbl_rot`, rot);
+                setTxt(`${id}_val_rot`, rot);
+
+                const pad = cfg.padding ?? 0;
+                setVal(`${id}_pad`, pad);
+                setTxt(`${id}_lbl_pad`, pad);
+                setTxt(`${id}_val_pad`, pad);
+
+                const fontSel = document.getElementById(`${id}_font`);
+                if (fontSel && cfg.fontFamily) {
+                    if (!Array.from(fontSel.options).some(o => o.value === cfg.fontFamily)) {
+                        const opt = document.createElement('option');
+                        opt.value = cfg.fontFamily;
+                        opt.textContent = this.app.fontAliases[cfg.fontFamily] ? `${cfg.fontFamily} (→ ${this.app.fontAliases[cfg.fontFamily]})` : cfg.fontFamily;
+                        fontSel.appendChild(opt);
+                    }
+                    fontSel.value = cfg.fontFamily;
+                }
+                const alignSel = document.getElementById(`${id}_align`);
+                if (alignSel) alignSel.value = cfg.textAlign ?? (isNick ? 'center' : isRole ? 'center' : 'left');
+
+                const autofitChk = document.getElementById(`${id}_autofit`);
+                if (autofitChk) autofitChk.checked = !!cfg.autoFit;
+
+                const fontColor = cfg.fontColor ?? (isNick ? '#ff2f2f' : isRole ? '#2fa0ff' : '#ffffff');
+                setVal(`${id}_color`, fontColor);
+                setVal(`${id}_hex_color`, fontColor);
+
+                const gradChk = document.getElementById(`${id}_grad_check`);
+                if (gradChk) gradChk.checked = !!cfg.gradientEnabled;
+                const gradBox = document.getElementById(`${id}_box_grad`);
+                if (gradBox) gradBox.style.display = cfg.gradientEnabled ? 'grid' : 'none';
+
+                const gradC2 = cfg.gradientColor2 ?? '#f59e0b';
+                setVal(`${id}_grad_c2`, gradC2);
+                setVal(`${id}_hex_grad_c2`, gradC2);
+
+                const gradAngle = cfg.gradientAngle ?? 0;
+                setVal(`${id}_grad_a`, gradAngle);
+                setTxt(`${id}_lbl_grad_a`, gradAngle);
+                setTxt(`${id}_val_grad_a`, gradAngle);
+
+                const shadowChk = document.getElementById(`${id}_shadow_check`);
+                if (shadowChk) shadowChk.checked = !!cfg.shadowEnabled;
+                const shadowBox = document.getElementById(`${id}_box_shadow`);
+                if (shadowBox) shadowBox.style.display = cfg.shadowEnabled ? 'flex' : 'none';
+
+                const shadowColor = cfg.shadowColor ?? '#000000';
+                setVal(`${id}_shadow_color`, shadowColor);
+                setVal(`${id}_hex_shadow_color`, shadowColor);
+
+                const shadowB = cfg.shadowBlur ?? 4;
+                setVal(`${id}_shadow_b`, shadowB);
+                setTxt(`${id}_lbl_shadow_b`, shadowB);
+                setTxt(`${id}_val_shadow_b`, shadowB);
+
+                setVal(`${id}_shadow_ox`, cfg.shadowOffsetX ?? 2);
+                setVal(`${id}_shadow_oy`, cfg.shadowOffsetY ?? 2);
+
+                const showBorder = cfg.showBorder !== false && (isNick ? cfg.showNickBorder !== false : cfg.showBorder === true);
+                const borderChk = document.getElementById(`${id}_border_check`);
+                if (borderChk) borderChk.checked = !!showBorder;
+                const borderBox = document.getElementById(`${id}_box_border`);
+                if (borderBox) borderBox.style.display = showBorder ? 'flex' : 'none';
+
+                const borderW = cfg.borderWidth ?? (isNick ? cfg.nickBorderWidth ?? 3 : 2);
+                setVal(`${id}_border_w`, borderW);
+                setTxt(`${id}_lbl_border_w`, borderW);
+                setTxt(`${id}_val_border_w`, borderW);
+
+                const borderR = cfg.borderRadius ?? 0;
+                setVal(`${id}_border_r`, borderR);
+                setTxt(`${id}_lbl_border_r`, borderR);
+                setTxt(`${id}_val_border_r`, borderR);
+
+                const borderColor = cfg.borderColor ?? (isNick ? cfg.nickBorderColor ?? '#ff2c27' : '#2fa0ff');
+                setVal(`${id}_border_color`, borderColor);
+                setVal(`${id}_hex_border_color`, borderColor);
+
+                const bgradChk = document.getElementById(`${id}_bgrad_check`);
+                if (bgradChk) bgradChk.checked = !!cfg.borderGradientEnabled;
+                const bgradBox = document.getElementById(`${id}_box_bgrad`);
+                if (bgradBox) bgradBox.style.display = cfg.borderGradientEnabled ? 'grid' : 'none';
+
+                const bgradC2 = cfg.borderGradientColor2 ?? '#ec4899';
+                setVal(`${id}_bgrad_c2`, bgradC2);
+                setVal(`${id}_hex_bgrad_c2`, bgradC2);
+
+                const bgradA = cfg.borderGradientAngle ?? 0;
+                setVal(`${id}_bgrad_a`, bgradA);
+                setTxt(`${id}_lbl_bgrad_a`, bgradA);
+                setTxt(`${id}_val_bgrad_a`, bgradA);
+
+                const bshadowChk = document.getElementById(`${id}_bshadow_check`);
+                if (bshadowChk) bshadowChk.checked = !!cfg.borderShadowEnabled;
+                const bshadowBox = document.getElementById(`${id}_box_bshadow`);
+                if (bshadowBox) bshadowBox.style.display = cfg.borderShadowEnabled ? 'flex' : 'none';
+
+                const bshadowColor = cfg.borderShadowColor ?? '#000000';
+                setVal(`${id}_bshadow_color`, bshadowColor);
+                setVal(`${id}_hex_bshadow_color`, bshadowColor);
+
+                const bshadowB = cfg.borderShadowBlur ?? 4;
+                setVal(`${id}_bshadow_b`, bshadowB);
+                setTxt(`${id}_lbl_bshadow_b`, bshadowB);
+                setTxt(`${id}_val_bshadow_b`, bshadowB);
+
+                const geo = IDGenEditor.geometryForElement(k, cfg) || { x: 50, y: 100, width: 300, height: 60 };
+                setVal(`${id}_w`, geo.width);
+                setTxt(`${id}_lbl_w`, geo.width);
+                setTxt(`${id}_val_w`, geo.width);
+
+                setVal(`${id}_h`, geo.height);
+                setTxt(`${id}_lbl_h`, geo.height);
+                setTxt(`${id}_val_h`, geo.height);
+
+                setVal(`${id}_x`, geo.x);
+                setTxt(`${id}_lbl_x`, geo.x);
+                setTxt(`${id}_val_x`, geo.x);
+
+                setVal(`${id}_y`, geo.y);
+                setTxt(`${id}_lbl_y`, geo.y);
+                setTxt(`${id}_val_y`, geo.y);
+            }
+        }
+
+        class IDGenStudioApp {
+            constructor() {
+                this.canvas = document.getElementById('viewportCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.guideCanvas = document.getElementById('guideCanvas');
+                this.guideContext = this.guideCanvas.getContext('2d');
+                this.selection = new IDGenEditor.DragSelection();
+                this.previewRevision = new IDGenEditor.PreviewRevision();
+                this.previewController = null;
+                this.previewTimer = null;
+                this.liveArtwork = null;
+                this.photoPreview = null;
+                this.busy = false;
+                this.ready = false;
+                this.state = null;
+                this.fonts = [];
+                this.fontAliases = {};
+                this.textFields = new Map();
+                this.collapsedFields = new Set();
+
+                // Mapowanie stałych kontrolek formularza dla Image i Multiplier
+                this.controls = [
+                    // Image
+                    ['checkImgBorder', 'image', 'showBorder', true, null],
+                    ['sliderImgBorderWidth', 'image', 'borderWidth', 3, 'lblImgBorderWidth'],
+                    ['pickerImgBorderColor', 'image', 'borderColor', '#ffffff', 'hexImgBorderColor'],
+                    ['checkImgBorderGrad', 'image', 'borderGradientEnabled', false, null],
+                    ['pickerImgBorderGrad2', 'image', 'borderGradientColor2', '#a855f7', 'hexImgBorderGrad2'],
+                    ['sliderImgBorderGradAngle', 'image', 'borderGradientAngle', 0, 'lblImgBorderGradAngle'],
+                    ['checkImgBorderShadow', 'image', 'borderShadowEnabled', false, null],
+                    ['pickerImgBorderShadowColor', 'image', 'borderShadowColor', '#000000', 'hexImgBorderShadowColor'],
+                    ['sliderImgBorderShadowBlur', 'image', 'borderShadowBlur', 6, 'lblImgBorderShadowBlur'],
+                    ['selectImgFit', 'image', 'objectFit', 'contain', null],
+                    ['sliderImgRadius', 'image', 'borderRadius', 0, 'lblImgRadius'],
+                    ['sliderImgW', 'image', 'width', 300, 'lblImgW'],
+                    ['sliderImgH', 'image', 'height', 441, 'lblImgH'],
+                    ['sliderImgX', 'image', 'x', 779, 'lblImgX'],
+                    ['sliderImgY', 'image', 'y', 171, 'lblImgY'],
+
+                    // Multiplier
+                    ['checkMultiplier', 'multiplier', 'enabled', true, null],
+                    ['sliderMultiplierOpacity', 'multiplier', 'opacity', 1, 'lblMultiplierOpacity']
+                ];
+
+                this.bindUI();
+                this.bindMouseDrag();
+                this.updateButtons();
+                this.init();
+            }
+
+            async json(url, options) {
+                const response = await fetch(url, options);
+                const data = await response.json();
+                if (!response.ok || data.success === false) throw new Error(data.error || `HTTP ${response.status}`);
+                return data;
+            }
+
+            post(url, payload) {
+                return this.json(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+            }
+
+            async init() {
+                try {
+                    const [config, data, fonts] = await Promise.all([
+                        this.json('api/config.php?action=get'),
+                        this.json('api/participants.php?action=load'),
+                        this.json('api/fonts.php?action=list')
+                    ]);
+                    this.state = new IDGenEditor.EditorState(config, data.participants || []);
+                    const rawFonts = Object.values(fonts.fonts || {});
+                    const uniqueNames = new Set();
+                    for (const f of rawFonts) {
+                        const n = typeof f === 'object' ? f.name : f;
+                        if (n) uniqueNames.add(n);
+                    }
+                    this.fonts = Array.from(uniqueNames);
+                    this.fontAliases = fonts.aliases || {};
+                    this.renderTextFields();
+
+                    this.applyTemplateDimensions(config.template.width ?? 1134, config.template.height ?? 720);
+                    this.ready = true;
+                    document.getElementById('badgeCount').textContent = this.state.participants.length;
+                    this.renderParticipantsList();
+
+                    if (this.state.participant) this.selectParticipant(0);
+                    this.updateButtons();
+                    this.log(`IDGen Studio gotowe. Wczytano ${this.state.participants.length} uczestników.`);
+                } catch (error) {
+                    this.reportError(error);
+                }
+            }
+
+            applyTemplateDimensions(w, h) {
+                this.canvas.width = this.guideCanvas.width = w;
+                this.canvas.height = this.guideCanvas.height = h;
+                const ratio = w / h;
+                document.getElementById('canvasContainer').style.setProperty('--preview-ratio', ratio);
+                const mmW = (w * 25.4 / 300).toFixed(1);
+                const mmH = (h * 25.4 / 300).toFixed(1);
+                document.getElementById('tplWidthMM').value = mmW;
+                document.getElementById('tplHeightMM').value = mmH;
+                document.getElementById('lblPixelsInfo').textContent = `${w} × ${h} px`;
+            }
+
+            toggleAccordion(id) {
+                const item = document.getElementById(id);
+                if (!item) return;
+                item.classList.toggle('collapsed');
+                if (!item.classList.contains('collapsed')) {
+                    setTimeout(() => {
+                        item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }, 50);
+                }
+            }
+
+            openModal(id) {
+                const modal = document.getElementById(id);
+                if (!modal) return;
+                modal.classList.add('open');
+                setTimeout(() => {
+                    const input = modal.querySelector('input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled])');
+                    if (input) {
+                        input.focus();
+                        if (typeof input.select === 'function') input.select();
+                    }
+                }, 50);
+            }
+
+            closeModal(id) {
+                document.getElementById(id)?.classList.remove('open');
+            }
+
+            log(message) {
+                const terminal = document.getElementById('engineConsole');
+                terminal.textContent += '\n' + message;
+                terminal.scrollTop = terminal.scrollHeight;
+            }
+
+            showToast(message) {
+                const toast = document.getElementById('toast');
+                toast.textContent = message;
+                toast.classList.add('show');
+                clearTimeout(this.toastTimer);
+                this.toastTimer = setTimeout(() => toast.classList.remove('show'), 3000);
+            }
+
+            reportError(error) {
+                this.log(`Błąd: ${error.message}`);
+                this.showToast(`Błąd: ${error.message}`);
+            }
+
+            updateButtons() {
+                const disabled = !this.ready || this.busy;
+                for (const id of ['btnSaveConfig', 'btnViewA4', 'btnOpenConfigurator', 'btnExportTemplateFile', 'btnImportTemplateTrigger']) {
+                    const btn = document.getElementById(id);
+                    if (btn) btn.disabled = disabled;
+                }
+                document.getElementById('btnDownloadCurrent').disabled = disabled || !this.state?.participant;
+                document.getElementById('btnPrev').disabled = disabled || !(this.state?.selectedIndex > 0);
+                document.getElementById('btnNext').disabled = disabled ||
+                    !this.state || this.state.selectedIndex >= this.state.participants.length - 1;
+                document.getElementById('btnToggleLock').disabled = disabled || !this.state?.participant;
+                for (const input of document.querySelectorAll('.panel-right input, .panel-right select')) {
+                    input.disabled = disabled || !this.state?.participant;
+                }
+            }
+
+            renderParticipantsList() {
+                const list = document.getElementById('participantsList');
+                list.replaceChildren();
+                this.state.participants.forEach((participant, index) => {
+                    const card = document.createElement('div');
+                    card.className = `participant-card${index === this.state.selectedIndex ? ' active' : ''}`;
+                    const lock = document.createElement('button');
+                    lock.className = 'lock-btn';
+                    lock.textContent = this.state.isUnlocked(participant.id) ? '🔓' : '🔒';
+                    lock.title = this.state.isUnlocked(participant.id) ? 'Własne parametry (odblokowany)' : 'Dziedziczy wzór (zablokowany)';
+                    lock.disabled = this.busy;
+                    lock.onclick = event => {
+                        event.stopPropagation();
+                        this.toggleLock(participant.id);
+                    };
+                    const avatar = document.createElement('img');
+                    avatar.className = 'avatar-thumb';
+                    avatar.alt = '';
+                    avatar.src = participant.cutie_mark_image_path
+                        ? this.assetUrl(participant.cutie_mark_image_path) : 'data/templates/blank_pony.png';
+                    const info = document.createElement('div');
+                    info.className = 'p-info';
+                    const nick = document.createElement('div');
+                    nick.className = 'p-nick';
+                    nick.textContent = participant.nick || 'Bez nicku';
+                    const fullname = document.createElement('div');
+                    fullname.className = 'p-sub';
+                    fullname.textContent = participant.fullname || 'Uczestnik';
+                    info.append(nick, fullname);
+                    card.append(lock, avatar, info);
+                    if (String(participant.vip).toLowerCase() === 'tak') {
+                        const vip = document.createElement('span');
+                        vip.className = 'p-vip';
+                        vip.textContent = 'VIP';
+                        card.appendChild(vip);
+                    }
+                    card.onclick = () => { if (!this.busy) this.selectParticipant(index); };
+                    list.appendChild(card);
+                });
+            }
+
+            assetUrl(path) {
+                let local = String(path).replace(/^\/?(?:idgen\/)?/, '');
+                if (local.includes(':') || local.startsWith('/')) return 'data/templates/blank_pony.png';
+                return new URL(local, document.baseURI).href;
+            }
+
+            selectParticipant(index) {
+                if (!this.state.select(index)) return;
+                this.selection.end(true);
+                this.selection.selected = null;
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                this.initTextFields();
+                this.renderTextFields();
+                this.renderParticipantsList();
+                this.populateControls();
+                this.updateButtons();
+                this.drawGuides();
+                this.queuePreview(0);
+            }
+
+            toggleLock(id) {
+                if (this.busy) return;
+                const wasUnlocked = this.state.isUnlocked(id);
+                if (wasUnlocked) {
+                    if (!confirm('Czy na pewno zablokować ten identyfikator? Jego indywidualne modyfikacje i customowe pola zostaną zastąpione wspólnym wzorem.')) {
+                        return;
+                    }
+                }
+                this.state.toggleLock(id);
+                this.initTextFields();
+                this.renderTextFields();
+                this.renderParticipantsList();
+                this.populateControls();
+                this.updateButtons();
+                this.drawGuides();
+                this.queuePreview(0);
+                this.showToast(this.state.isUnlocked(id)
+                    ? '🔓 Odblokowano ID: edytujesz TYLKO ten identyfikator (możesz dodać customowe pola)!'
+                    : '🔒 Zablokowano ID: przywrócono wspólny wzór szablonu.');
+            }
+            initTextFields() {
+                if (!this.state) return;
+                const elem = this.state.elements;
+
+                // Jeśli obiekt elements jest całkowicie pusty (nowy szablon), zainicjalizuj domyślne nick i rolę
+                if (Object.keys(elem).filter(k => k !== 'image' && k !== 'multiplier').length === 0 && !this._initializedOnce) {
+                    elem.nick = IDGenEditor.TextFieldModel.defaultsFor('nick');
+                    elem.role = IDGenEditor.TextFieldModel.defaultsFor('role');
+                }
+                this._initializedOnce = true;
+
+                // Wsteczna kompatybilność: text_uczestnik -> role
+                if (elem.text_uczestnik && !elem.role) {
+                    elem.role = { ...elem.text_uczestnik, field: elem.text_uczestnik.field || 'role' };
+                    delete elem.text_uczestnik;
+                }
+
+                // Zainicjalizuj kontrolery tylko dla tych pól, które aktualnie istnieją
+                this.textFields.clear();
+
+                // Wyróżnione pole: nick (jeśli istnieje w projekcie)
+                if (elem.nick) {
+                    this.textFields.set('nick', new TextFieldController(this, 'nick', { label: '👤 1. Pseudonim (Nick)', field: 'nick' }));
+                }
+
+                // Wyróżnione pole: role (jeśli istnieje w projekcie)
+                if (elem.role) {
+                    this.textFields.set('role', new TextFieldController(this, 'role', { label: '🏷️ 2. Status / Rola', field: 'role' }));
+                }
+
+                // Następnie wszystkie dodatkowe pola tekstowe
+                for (const key of Object.keys(elem)) {
+                    if (key === 'nick' || key === 'role' || key === 'image' || key === 'multiplier') continue;
+                    const item = elem[key];
+                    if (!item || item.deleted === true) continue;
+                    if (IDGenEditor.TextFieldModel.isTextFieldKey(key)) {
+                        const cleanLabel = item.label || (key.startsWith('text_') ? key.slice(5) : key);
+                        const jsonField = item.field || cleanLabel;
+                        this.textFields.set(key, new TextFieldController(this, key, { label: `🧩 Pole: ${cleanLabel}`, field: jsonField }));
+                    }
+                }
+            }
+            renderTextFields() {
+                const container = document.getElementById('textFieldsContainer');
+                if (!container) return;
+
+                const html = Array.from(this.textFields.values()).map(tf => {
+                    const isCollapsed = this.collapsedFields.has(tf.key);
+                    return tf.renderHtml(isCollapsed);
+                }).join('');
+
+                container.innerHTML = html;
+
+                for (const tf of this.textFields.values()) {
+                    tf.bindEvents();
+                    tf.populate();
+                }
+            }
+
+            populateTextFields() {
+                for (const tf of this.textFields.values()) {
+                    tf.populate();
+                }
+            }
+
+            toggleFieldAccordion(key) {
+                if (this.collapsedFields.has(key)) {
+                    this.collapsedFields.delete(key);
+                } else {
+                    this.collapsedFields.add(key);
+                }
+                const tf = this.textFields.get(key);
+                if (tf) {
+                    const item = document.getElementById(`acc_${tf.id}`);
+                    if (item) {
+                        const isCollapsed = this.collapsedFields.has(key);
+                        item.classList.toggle('collapsed', isCollapsed);
+                        const icon = item.querySelector('.acc-icon');
+                        if (icon) icon.textContent = isCollapsed ? '▶' : '▼';
+                        if (!isCollapsed) {
+                            setTimeout(() => {
+                                item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                            }, 50);
+                        }
+                    }
+                }
+            }
+            presetAddField(label, fieldKey, defText) {
+                document.getElementById('newFieldName').value = label;
+                document.getElementById('newFieldDefault').value = defText;
+                document.getElementById('newFieldKey').value = fieldKey;
+            }
+
+            addTextField(name, defaultText, jsonKey) {
+                const isNickName = jsonKey === 'nick' || name.toLowerCase().includes('pseudonim') || name.toLowerCase().includes('nick');
+                const isRoleName = jsonKey === 'role' || name.toLowerCase().includes('rola') || name.toLowerCase().includes('status');
+                
+                let baseKey = isNickName ? 'nick' : isRoleName ? 'role' : IDGenEditor.TextFieldModel.normalizeKey(name);
+                let key = baseKey;
+                if (this.state.elements[key] && !isNickName && !isRoleName) {
+                    let count = 2;
+                    while (this.state.elements[`${baseKey}_${count}`]) count++;
+                    key = `${baseKey}_${count}`;
+                }
+
+                const allY = Object.values(this.state.elements)
+                    .filter(e => e && typeof e === 'object' && typeof e.y === 'number')
+                    .map(e => e.y + (e.height || 50));
+                const nextY = allY.length ? Math.min(Math.max(...allY) + 12, (this.state.config.template?.height || 720) - 70) : 180;
+
+                this.state.elements[key] = IDGenEditor.TextFieldModel.defaultsFor(key, {
+                    text: defaultText,
+                    field: jsonKey || (isNickName ? 'nick' : isRoleName ? 'role' : key.replace(/^text_/, '')),
+                    y: (isNickName || isRoleName) ? (isNickName ? 424 : 70) : nextY,
+                    label: name
+                });
+
+                if (this.state.isUnlocked() && this.state.participant) {
+                    this.state.participant.unlocked = true;
+                    this.state.participant.elements = structuredClone(this.state.elements);
+                }
+
+                this.initTextFields();
+                this.collapsedFields.delete(key);
+                this.renderTextFields();
+                this.selection.selected = key;
+                this.drawGuides();
+                this.activateElementInPanel(key);
+                this.queuePreview(0);
+
+                setTimeout(() => {
+                    const input = document.getElementById(`tf_${key.replace(/[^a-zA-Z0-9_]/g, '_')}_text`);
+                    if (input) {
+                        input.focus();
+                        input.select();
+                    }
+                }, 50);
+
+                this.showToast(this.state.isUnlocked()
+                    ? `Dodano customowe pole "${name}" tylko dla tego identyfikatora!`
+                    : `Dodano pole "${name}" do wspólnego wzoru!`);
+            }
+
+            removeTextField(key) {
+                const tf = this.textFields.get(key);
+                const label = tf?.label || key;
+                if (confirm(`Czy na pewno usunąć pole "${label}"?`)) {
+                    if (this.state.isUnlocked()) {
+                        this.state.elements[key] = { deleted: true };
+                        if (this.state.participant) {
+                            this.state.participant.elements = structuredClone(this.state.elements);
+                        }
+                    } else {
+                        delete this.state.elements[key];
+                    }
+                    this.textFields.delete(key);
+                    if (this.selection.selected === key) this.selection.selected = null;
+                    this.renderTextFields();
+                    this.drawGuides();
+                    this.queuePreview(0);
+                    this.showToast(this.state.isUnlocked()
+                        ? `Usunięto pole "${label}" z tego identyfikatora!`
+                        : `Usunięto pole "${label}" ze wspólnego wzoru!`);
+                }
+            }
+
+            populateControls() {
+                const participant = this.state.participant;
+                if (!participant) return;
+
+                // Sprawdź tło
+                if (this.state.config.template.background) {
+                    const bgSelect = document.getElementById('selectBackground');
+                    if (bgSelect) bgSelect.value = this.state.config.template.background;
+                }
+
+                for (const [id, key, property, fallback, label] of this.controls) {
+                    const input = document.getElementById(id);
+                    if (!input) continue;
+
+                    let value = this.state.elements[key]?.[property] ?? fallback;
+                    if (id === 'sliderMultiplierOpacity') value = Math.round(value * 100);
+
+                    if (input.type === 'range') {
+                        input.min = Math.min(Number(input.min), value);
+                        input.max = Math.max(Number(input.max), value);
+                    }
+
+                    if (input.type === 'checkbox') {
+                        input.checked = !!value;
+                    } else {
+                        input.value = value;
+                    }
+
+                    if (label) this.updateControlLabel(label, value);
+                }
+
+                const img = this.state.elements.image || {};
+                const bGrad = document.getElementById('boxImgBorderGrad');
+                if (bGrad) bGrad.style.display = img.borderGradientEnabled ? 'grid' : 'none';
+                const bShadow = document.getElementById('boxImgBorderShadow');
+                if (bShadow) bShadow.style.display = img.borderShadowEnabled ? 'block' : 'none';
+
+                const unlocked = this.state.isUnlocked();
+                document.getElementById('lockBanner').className = `lock-banner lock-banner-${unlocked ? 'unlocked' : 'locked'}`;
+                const bannerText = document.getElementById('lockBannerText');
+                const pName = participant.nick || participant.id || 'tego ID';
+                if (bannerText) {
+                    bannerText.textContent = unlocked
+                        ? `🔓 Tryb indywidualny: Edytujesz TYLKO ten identyfikator (${pName})`
+                        : '🔒 Tryb wzoru: Edytujesz wspólny wzór dla wszystkich ID';
+                }
+                document.getElementById('btnToggleLock').textContent = unlocked ? 'Zablokuj (przywróć wzór)' : 'Odblokuj ten ID';
+                document.getElementById('modeIndicator').className = `mode-indicator mode-${unlocked ? 'override' : 'template'}`;
+                document.getElementById('modeIndicator').textContent = unlocked ? `🎯 INDYWIDUALNY (${pName})` : '🌐 WZÓR (WSZYSTKIE)';
+
+                const addFieldBtn = document.getElementById('btnAddFieldBtn');
+                if (addFieldBtn) {
+                    addFieldBtn.innerHTML = unlocked
+                        ? '➕ Dodaj customowe pole (tylko dla tego ID)'
+                        : '➕ Dodaj nowe pole do wspólnego wzoru';
+                }
+                // Pola tekstowe
+                this.populateTextFields();
+
+                // Zaznaczenie aktywnego elementu w akordeonie
+                const sel = this.selection.selected;
+                document.querySelectorAll('.accordion-item').forEach(el => el.classList.remove('active-element'));
+                if (sel) {
+                    const accEl = document.getElementById(sel === 'image' ? 'accImage' : `acc_tf_${sel.replace(/[^a-zA-Z0-9_]/g, '_')}`);
+                    if (accEl) {
+                        accEl.classList.add('active-element');
+                        accEl.classList.remove('collapsed');
+                    }
+                }
+            }
+
+            updateControlLabel(id, value) {
+                const label = document.getElementById(id);
+                if (!label) return;
+                const formatted = typeof value === 'number' ? (Math.round(value * 100) / 100).toFixed(2).replace(/\.00$/, '') : value;
+                if (label.tagName === 'INPUT') label.value = formatted;
+                else label.textContent = formatted;
+            }
+
+            queuePreview(delay = 80) {
+                if (!this.ready || !this.state.participant) return;
+                const revision = this.previewRevision.next();
+                clearTimeout(this.previewTimer);
+                this.previewController?.abort();
+                this.drawGuides();
+                this.canvas.setAttribute('aria-busy', 'true');
+                this.previewTimer = setTimeout(() => this.renderPreview(revision), delay);
+            }
+
+            async renderPreview(revision) {
+                const controller = new AbortController();
+                this.previewController = controller;
+                const payload = this.state.payload(true);
+                let imageUrl;
+                try {
+                    const response = await fetch('api/preview.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ config: payload.config, participant: payload.participants[0] }),
+                        signal: controller.signal
+                    });
+                    if (!response.ok) {
+                        const data = await response.json();
+                        throw new Error(data.error || `HTTP ${response.status}`);
+                    }
+                    const blob = await response.blob();
+                    if (!this.previewRevision.current(revision)) return;
+                    imageUrl = URL.createObjectURL(blob);
+                    const image = new Image();
+                    image.src = imageUrl;
+                    await image.decode();
+                    if (!this.previewRevision.current(revision)) return;
+                    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                    this.ctx.drawImage(image, 0, 0, this.canvas.width, this.canvas.height);
+                } catch (error) {
+                    if (error.name !== 'AbortError' && this.previewRevision.current(revision)) {
+                        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                        this.reportError(error);
+                    }
+                } finally {
+                    if (imageUrl) URL.revokeObjectURL(imageUrl);
+                    if (this.previewRevision.current(revision)) this.canvas.setAttribute('aria-busy', 'false');
+                }
+            }
+
+            guideScale() {
+                return this.guideCanvas.width / (this.guideCanvas.getBoundingClientRect().width || this.guideCanvas.width);
+            }
+
+            drawGuides() {
+                const ctx = this.guideContext;
+                const scale = this.guideScale();
+                ctx.clearRect(0, 0, this.guideCanvas.width, this.guideCanvas.height);
+
+                const photo = IDGenEditor.geometryForElement('image', this.state?.elements.image);
+                const preview = this.photoPreview;
+                if (this.liveArtwork === 'image' && photo && preview?.naturalWidth) {
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.roundRect(photo.x, photo.y, photo.width, photo.height, Math.max(0, Math.min(
+                        photo.borderRadius ?? 0, photo.width / 2, photo.height / 2)));
+                    ctx.clip();
+                    const fit = photo.objectFit === 'cover' ? Math.max : Math.min;
+                    const ratio = fit(photo.width / preview.naturalWidth, photo.height / preview.naturalHeight);
+                    const width = preview.naturalWidth * ratio, height = preview.naturalHeight * ratio;
+                    ctx.drawImage(preview, photo.x + (photo.width - width) / 2, photo.y + (photo.height - height) / 2, width, height);
+                    ctx.restore();
+                }
+
+                if (photo && this.selection.selected !== 'image') {
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(6, 182, 212, 0.65)';
+                    ctx.lineWidth = scale;
+                    ctx.setLineDash([5 * scale, 5 * scale]);
+                    ctx.strokeRect(photo.x, photo.y, photo.width, photo.height);
+                    ctx.restore();
+                }
+
+                const key = this.selection.selected;
+                const element = IDGenEditor.geometryForElement(key, this.state?.elements[key]);
+                if (!element) return;
+
+                ctx.save();
+                ctx.translate(element.x + element.width / 2, element.y + element.height / 2);
+                ctx.rotate(element.rotation * Math.PI / 180);
+                ctx.strokeStyle = '#06b6d4';
+                ctx.lineWidth = 1.5 * scale;
+                ctx.setLineDash([6 * scale, 4 * scale]);
+                ctx.strokeRect(-element.width / 2, -element.height / 2, element.width, element.height);
+                ctx.setLineDash([]);
+
+                // Narożne uchwyty skalowania dla każdego zaznaczonego elementu!
+                const side = 10 * scale;
+                ctx.fillStyle = '#ffffff';
+                for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+                    const x = sx * element.width / 2 - side / 2;
+                    const y = sy * element.height / 2 - side / 2;
+                    ctx.fillRect(x, y, side, side);
+                    ctx.strokeRect(x, y, side, side);
+                }
+                ctx.restore();
+            }
+
+            resizeCursor(corner, geometry) {
+                if (!corner) return null;
+                const angle = (geometry.rotation + (corner === 'nw' || corner === 'se' ? 45 : -45) + 180) % 180;
+                return ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][Math.round(angle / 45) % 4];
+            }
+
+            bindMouseDrag() {
+                const point = (event, viewport = this.selection.gesture?.viewport) => {
+                    if (!viewport) {
+                        const rect = this.guideCanvas.getBoundingClientRect();
+                        viewport = {
+                            left: rect.left, top: rect.top,
+                            scaleX: this.guideCanvas.width / rect.width,
+                            scaleY: this.guideCanvas.height / rect.height
+                        };
+                    }
+                    return {
+                        x: (event.clientX - viewport.left) * viewport.scaleX,
+                        y: (event.clientY - viewport.top) * viewport.scaleY
+                    };
+                };
+
+                this.guideCanvas.addEventListener('pointerdown', event => {
+                    if (event.button !== 0 || !this.state?.participant || this.busy || this.selection.gesture) return;
+                    event.preventDefault();
+                    const rect = this.guideCanvas.getBoundingClientRect();
+                    const viewport = {
+                        left: rect.left, top: rect.top,
+                        scaleX: this.guideCanvas.width / rect.width,
+                        scaleY: this.guideCanvas.height / rect.height
+                    };
+                    this.selection.begin(this.state.elements, point(event, viewport), 8 * viewport.scaleX);
+                    if (this.selection.gesture) {
+                        this.selection.gesture.viewport = viewport;
+                        this.activePointer = event.pointerId;
+                        this.gesturePreviewInvalidated = false;
+                        this.guideCanvas.setPointerCapture(event.pointerId);
+                    }
+                    this.drawGuides();
+                    if (this.selection.selected) {
+                        this.activateElementInPanel(this.selection.selected);
+                    }
+                });
+
+                this.guideCanvas.addEventListener('pointermove', event => {
+                    if (!this.state?.participant || this.busy ||
+                        (this.selection.gesture && this.activePointer !== event.pointerId)) return;
+                    const position = point(event);
+                    const move = this.selection.move(position);
+                    if (move) {
+                        if (!this.gesturePreviewInvalidated) {
+                            this.previewRevision.next();
+                            clearTimeout(this.previewTimer);
+                            this.previewController?.abort();
+                            this.canvas.setAttribute('aria-busy', 'false');
+                            this.gesturePreviewInvalidated = true;
+                        }
+                        this.liveArtwork = move.element;
+                        for (const property of ['x', 'y', 'width', 'height']) {
+                            if (move[property] !== undefined) {
+                                this.state.setElementProperty(move.element, property, Number(move[property]));
+                            }
+                        }
+                        this.drawGuides();
+                    }
+                    const key = this.selection.selected;
+                    const geometry = IDGenEditor.geometryForElement(key, this.state.elements[key]);
+                    const corner = this.selection.gesture?.corner ||
+                        IDGenEditor.hitResizeHandle(key, geometry, position, 8 * this.guideScale());
+                    this.guideCanvas.style.cursor = this.resizeCursor(corner, geometry) ||
+                        (this.selection.gesture ? 'grabbing' : IDGenEditor.hitElement(this.state.elements, position) ? 'grab' : 'default');
+                });
+
+                const finish = event => {
+                    if (this.activePointer !== event.pointerId) return;
+                    const moved = this.selection.gesture?.moved;
+                    this.selection.end(event.type === 'pointercancel');
+                    this.activePointer = null;
+                    if (this.guideCanvas.hasPointerCapture(event.pointerId)) {
+                        try { this.guideCanvas.releasePointerCapture(event.pointerId); } catch(e) {}
+                    }
+                    this.liveArtwork = null;
+                    this.populateControls();
+                    this.drawGuides();
+                    this.guideCanvas.style.cursor = 'default';
+                    if (moved) this.queuePreview(0);
+                };
+                this.guideCanvas.addEventListener('pointerup', finish);
+                this.guideCanvas.addEventListener('pointercancel', finish);
+                this.guideCanvas.addEventListener('lostpointercapture', finish);
+
+                // Podwójne kliknięcie bezpośrednio na identyfikatorze pozwala natychmiast edytować tekst
+                this.guideCanvas.addEventListener('dblclick', event => {
+                    const rect = this.guideCanvas.getBoundingClientRect();
+                    const pt = {
+                        x: (event.clientX - rect.left) * (this.guideCanvas.width / rect.width),
+                        y: (event.clientY - rect.top) * (this.guideCanvas.height / rect.height)
+                    };
+                    const hit = IDGenEditor.hitElement(this.state.elements, pt);
+                    if (hit && hit !== 'image' && hit !== 'multiplier') {
+                        const tf = this.textFields.get(hit);
+                        const currentText = tf ? tf.getEffectiveValue() : '';
+                        const newText = prompt(`Wpisz tekst dla pola "${tf?.label || hit}":`, currentText);
+                        if (newText !== null && newText !== undefined) {
+                            this.state.setElementProperty(hit, 'text', newText);
+                            this.drawGuides();
+                            this.queuePreview(0);
+                            this.populateControls();
+                        }
+                    }
+                });
+
+                new ResizeObserver(() => this.drawGuides()).observe(this.guideCanvas);
+            }
+
+            activateElementInPanel(key) {
+                if (!key) return;
+                document.querySelectorAll('.accordion-item').forEach(el => el.classList.remove('active-element'));
+                const accId = key === 'image' ? 'accImage' : `acc_tf_${key.replace(/[^a-zA-Z0-9_]/g, '_')}`;
+                const item = document.getElementById(accId);
+                if (item) {
+                    item.classList.add('active-element');
+                    item.classList.remove('collapsed');
+                    const icon = item.querySelector('.acc-icon');
+                    if (icon) icon.textContent = '▼';
+                    item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    if (key !== 'image' && key !== 'multiplier') {
+                        const textInput = document.getElementById(`tf_${key.replace(/[^a-zA-Z0-9_]/g, '_')}_text`);
+                        if (textInput) {
+                            setTimeout(() => {
+                                textInput.focus();
+                            }, 40);
+                        }
+                    }
+                }
+            }
+
+            download(url, filename) {
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = filename;
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+            }
+
+            async runOperation(operation) {
+                if (this.busy || !this.ready) return;
+                this.busy = true;
+                this.updateButtons();
+                this.renderParticipantsList();
+                try { await operation(); }
+                catch (error) { this.reportError(error); }
+                finally {
+                    this.busy = false;
+                    this.updateButtons();
+                    this.renderParticipantsList();
+                }
+            }
+
+            openA4Editor() {
+                if (!this.ready || this.busy) return;
+                const btn = document.getElementById('btnViewA4');
+                if (btn) {
+                    const origText = btn.innerHTML;
+                    btn.innerHTML = '⏳ Otwieranie arkusza...';
+                    btn.disabled = true;
+                    setTimeout(() => {
+                        btn.innerHTML = origText;
+                        btn.disabled = false;
+                    }, 1200);
+                }
+                // Zsynchronizuj stan z serwerem przed otwarciem, aby edytor A4 miał 100% identyczne dane
+                this.post('api/config.php', { action: 'save', ...this.state.payload() }).catch(() => {});
+                this.a4Window = window.open('print-a4.html', 'idgen-a4', 'width=1280,height=900,resizable=yes,scrollbars=yes');
+                if (!this.a4Window) this.reportError(new Error('Zezwól na otwarcie okna edytora A4.'));
+            }
+
+            async export(action) {
+                await this.runOperation(async () => {
+                    const data = await this.post(`api/render-js.php?action=${action}`, this.state.payload(action === 'single'));
+                    if (action === 'single') {
+                        if (!data.files?.[0]?.url) throw new Error('Silnik nie zwrócił pliku PNG.');
+                        this.download(data.files[0].url, data.files[0].file);
+                    } else if (action === 'pdf') {
+                        if (!data.pdfUrl) throw new Error('Silnik nie zwrócił pliku PDF.');
+                        this.download(data.pdfUrl, 'identyfikatory_A4.pdf');
+                    } else {
+                        this.log(`Wygenerowano ${data.files?.length ?? 0} PNG i ${data.pages ?? 0} stron PDF.`);
+                        if (data.pdfUrl) this.download(data.pdfUrl, 'identyfikatory_A4.pdf');
+                    }
+                    this.showToast('Eksport zakończony sukcesem.');
+                });
+            }
+
+            // Eksport całego szablonu na dysk komputera jako plik .json
+            exportTemplateFile() {
+                if (!this.state?.config) return;
+                const templateData = {
+                    version: "0.3.0",
+                    generator: "IDGen Studio",
+                    exportedAt: new Date().toISOString(),
+                    template: this.state.config.template,
+                    printSettings: this.state.config.printSettings || {
+                        orientation: "portrait", bleed: 0, margin: 5, gap: 2, showCropMarks: true, blanks: 0
+                    }
+                };
+                const blob = new Blob([JSON.stringify(templateData, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                this.download(url, `szablon_${(this.state.config.template.width ?? 1134)}x${(this.state.config.template.height ?? 720)}.json`);
+                URL.revokeObjectURL(url);
+                this.showToast('Pobrano plik szablonu JSON na dysk.');
+            }
+
+            // Import pliku szablonu z dysku komputera
+            importTemplateFile(event) {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = async (e) => {
+                    try {
+                        const imported = JSON.parse(e.target.result);
+                        if (!imported.template || !imported.template.elements) {
+                            throw new Error('Plik nie zawiera poprawnej struktury szablonu.');
+                        }
+                        this.state.config.template = imported.template;
+                        if (imported.printSettings) {
+                            this.state.config.printSettings = imported.printSettings;
+                        }
+                        this.applyTemplateDimensions(imported.template.width ?? 1134, imported.template.height ?? 720);
+                        this.populateControls();
+                        this.queuePreview(0);
+                        this.showToast('Wczytano szablon z pliku JSON!');
+                    } catch (err) {
+                        this.reportError(new Error('Błąd odczytu pliku: ' + err.message));
+                    }
+                };
+                reader.readAsText(file);
+                event.target.value = '';
+            }
+
+            openConfigurator() {
+                const tmpl = this.state.config.template;
+                const mmW = (tmpl.width * 25.4 / 300).toFixed(1);
+                const mmH = (tmpl.height * 25.4 / 300).toFixed(1);
+                document.getElementById('wizWidthMM').value = mmW;
+                document.getElementById('wizHeightMM').value = mmH;
+                document.getElementById('wizPixelsInfo').textContent = `${tmpl.width} × ${tmpl.height} px`;
+
+                // Tło
+                this._wizPendingBg = tmpl.background || '';
+                const bgPath = tmpl.background || '/data/templates/kucykon-project-bg.png';
+                document.getElementById('wizBgCurrentPath').textContent = bgPath;
+                document.getElementById('wizBgThumbnail').src = bgPath;
+                const sel = document.getElementById('wizSelectBg');
+                if (sel) {
+                    if (!Array.from(sel.options).some(o => o.value === bgPath)) {
+                        const opt = document.createElement('option');
+                        opt.value = bgPath;
+                        opt.textContent = bgPath.split('/').pop();
+                        sel.appendChild(opt);
+                    }
+                    sel.value = bgPath;
+                }
+
+                // Baza uczestników
+                document.getElementById('wizJsonCount').textContent = this.state.participants.length;
+
+                // Generowanie promptu AI
+                const elem = this.state.elements;
+                const fieldsDescription = [
+                    "- id (unikalny identyfikator, np. 'uczestnik_001')",
+                    "- nick (pseudonim uczestnika na identyfikatorze)",
+                    "- vip ('Tak' lub 'Nie')",
+                    "- cutie_mark_image_path (ścieżka do zdjęcia/avatara, np. 'uploads/avatar_01.jpg')"
+                ];
+                for (const [key, cfg] of Object.entries(elem)) {
+                    if (key === 'nick' || key === 'image' || key === 'multiplier') continue;
+                    const fieldName = cfg.field || (key.startsWith('text_') ? key.slice(5) : key);
+                    fieldsDescription.push(`- ${fieldName} (tekst pola: '${cfg.text || key}')`);
+                }
+                const promptText = `Jesteś asystentem przygotowującym dane uczestników dla generatora identyfikatorów konwentowych IDGen.
+Wygeneruj dla mnie poprawny plik bazy danych w formacie JSON (tablica obiektów).
+Każdy uczestnik MUSI posiadać dokładnie następujące pola:
+${fieldsDescription.join('\n')}
+
+Wymagania:
+1. Zwróć wyłącznie czysty, poprawny kod JSON (tablicę z N rekordami).
+2. Dane uczestników powinny być zróżnicowane i dopasowane do tematu konwentu.
+3. Dla pola 'vip' używaj wartości 'Tak' lub 'Nie'.`;
+                document.getElementById('wizAgentPromptArea').value = promptText;
+
+                this.openModal('modalConfigurator');
+            }
+
+            switchWizJsonTab(tabName) {
+                document.getElementById('tabBtnWizPaste').classList.toggle('active', tabName === 'paste');
+                document.getElementById('tabBtnWizPrompt').classList.toggle('active', tabName === 'prompt');
+                document.getElementById('wizTabPaste').style.display = tabName === 'paste' ? 'block' : 'none';
+                document.getElementById('wizTabPrompt').style.display = tabName === 'prompt' ? 'block' : 'none';
+            }
+
+            applySizePreset(mmW, mmH) {
+                document.getElementById('tplWidthMM').value = mmW;
+                document.getElementById('tplHeightMM').value = mmH;
+                const pxW = Math.round(mmW * 300 / 25.4);
+                const pxH = Math.round(mmH * 300 / 25.4);
+                document.getElementById('lblPixelsInfo').textContent = `${pxW} × ${pxH} px`;
+            }
+
+            wizardSetSize(mmW, mmH) {
+                document.getElementById('wizWidthMM').value = mmW;
+                document.getElementById('wizHeightMM').value = mmH;
+                const pxW = Math.round(mmW * 300 / 25.4);
+                const pxH = Math.round(mmH * 300 / 25.4);
+                document.getElementById('wizPixelsInfo').textContent = `${pxW} × ${pxH} px`;
+            }
+
+            bindUI() {
+                // Zwijanie paneli
+                document.getElementById('btnCollapseLeft').onclick = () => {
+                    document.getElementById('mainWorkspace').classList.add('left-collapsed');
+                };
+                document.getElementById('btnExpandLeft').onclick = () => {
+                    document.getElementById('mainWorkspace').classList.remove('left-collapsed');
+                };
+                document.getElementById('btnCollapseRight').onclick = () => {
+                    document.getElementById('mainWorkspace').classList.add('right-collapsed');
+                };
+                document.getElementById('btnExpandRight').onclick = () => {
+                    document.getElementById('mainWorkspace').classList.remove('right-collapsed');
+                };
+
+                // Modale
+                // Konfigurator modal
+                document.getElementById('btnOpenConfigurator').onclick = () => this.openConfigurator();
+
+                // Wybór obrazka tła z dysku
+                document.getElementById('btnWizPickBgFromDisk').onclick = () => {
+                    document.getElementById('wizBgFileInput').click();
+                };
+                document.getElementById('wizBgFileInput').onchange = async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const formData = new FormData();
+                    formData.append('background', file);
+                    try {
+                        this.log('Przesyłanie nowego pliku tła z dysku...');
+                        const res = await fetch('api/upload.php', { method: 'POST', body: formData });
+                        const data = await res.json();
+                        if (data.success && data.path) {
+                            this._wizPendingBg = data.path;
+                            document.getElementById('wizBgCurrentPath').textContent = data.path;
+                            document.getElementById('wizBgThumbnail').src = data.path;
+                            const sel = document.getElementById('wizSelectBg');
+                            if (sel) {
+                                const opt = document.createElement('option');
+                                opt.value = data.path;
+                                opt.textContent = file.name;
+                                opt.selected = true;
+                                sel.appendChild(opt);
+                            }
+                            this.showToast('Wczytano obrazek tła z dysku!');
+                        } else {
+                            throw new Error(data.error || 'Błąd uploadu');
+                        }
+                    } catch (err) {
+                        this.reportError(err);
+                    }
+                };
+
+                // Zmiana tła w selekcie konfiguratora
+                document.getElementById('wizSelectBg').onchange = (e) => {
+                    this._wizPendingBg = e.target.value;
+                    document.getElementById('wizBgCurrentPath').textContent = e.target.value;
+                    document.getElementById('wizBgThumbnail').src = e.target.value;
+                };
+
+                // Wybór pliku JSON uczestników z dysku
+                document.getElementById('btnWizPickJsonFromDisk').onclick = () => {
+                    document.getElementById('wizJsonFileInput').click();
+                };
+                document.getElementById('wizJsonFileInput').onchange = async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                        const text = await file.text();
+                        const parsed = JSON.parse(text);
+                        if (!Array.isArray(parsed) || parsed.length === 0) throw new Error('Plik musi zawierać niepustą tablicę JSON!');
+                        this.state.participants = parsed;
+                        document.getElementById('badgeCount').textContent = parsed.length;
+                        document.getElementById('wizJsonCount').textContent = parsed.length;
+                        this.renderParticipantsList();
+                        this.selectParticipant(0);
+                        this.showToast(`Wczytano ${parsed.length} uczestników z pliku ${file.name}!`);
+                    } catch (err) {
+                        alert('Błąd wczytywania pliku JSON: ' + err.message);
+                    }
+                    e.target.value = '';
+                };
+
+                // Wczytanie JSON z serwera
+                document.getElementById('btnWizLoadFromServer').onclick = async () => {
+                    try {
+                        const data = await this.json('api/participants.php?action=load');
+                        if (Array.isArray(data)) {
+                            this.state.participants = data;
+                            document.getElementById('badgeCount').textContent = data.length;
+                            document.getElementById('wizJsonCount').textContent = data.length;
+                            this.renderParticipantsList();
+                            this.selectParticipant(0);
+                            this.showToast(`Wczytano ${data.length} uczestników z serwera!`);
+                        }
+                    } catch (err) {
+                        this.reportError(err);
+                    }
+                };
+
+                // Wklejony JSON
+                document.getElementById('btnWizApplyPastedJson').onclick = () => {
+                    try {
+                        const val = document.getElementById('wizPasteJsonArea').value.trim();
+                        const pasted = JSON.parse(val);
+                        if (!Array.isArray(pasted) || pasted.length === 0) throw new Error('Wklejona zawartość musi być niepustą tablicą JSON!');
+                        this.state.participants = pasted;
+                        document.getElementById('badgeCount').textContent = pasted.length;
+                        document.getElementById('wizJsonCount').textContent = pasted.length;
+                        this.renderParticipantsList();
+                        this.selectParticipant(0);
+                        this.showToast(`Załadowano ${pasted.length} uczestników z wklejonego JSON!`);
+                    } catch (e) {
+                        alert('Błąd formatu JSON: ' + e.message);
+                    }
+                };
+
+                // Kopiuj prompt dla AI
+                document.getElementById('btnWizCopyPrompt').onclick = () => {
+                    navigator.clipboard.writeText(document.getElementById('wizAgentPromptArea').value);
+                    this.showToast('Skopiowano prompt dla Agenta AI do schowka!');
+                };
+
+                // Zastosowanie konfiguratora
+                document.getElementById('btnApplyConfigurator').onclick = () => {
+                    const mmW = Number(document.getElementById('wizWidthMM').value);
+                    const mmH = Number(document.getElementById('wizHeightMM').value);
+                    const pxW = Math.round(mmW * 300 / 25.4);
+                    const pxH = Math.round(mmH * 300 / 25.4);
+                    const bg = this._wizPendingBg || document.getElementById('wizSelectBg').value;
+
+                    this.state.config.template.width = pxW;
+                    this.state.config.template.height = pxH;
+                    if (bg) this.state.config.template.background = bg;
+
+                    // Opcje pól
+                    if (this.state.elements.multiplier) {
+                        this.state.elements.multiplier.enabled = document.getElementById('wizFieldMultiplier').checked;
+                    }
+
+                    this.applyTemplateDimensions(pxW, pxH);
+                    this.closeModal('modalConfigurator');
+                    this.populateControls();
+                    this.queuePreview(0);
+                    this.showToast('Zastosowano nową konfigurację!');
+                };
+
+                // Zapis i wczytanie szablonu z dysku
+                document.getElementById('btnExportTemplateFile').onclick = () => this.exportTemplateFile();
+                document.getElementById('btnImportTemplateTrigger').onclick = () => {
+                    document.getElementById('inputTemplateFile').click();
+                };
+                document.getElementById('inputTemplateFile').onchange = (e) => this.importTemplateFile(e);
+
+                // Zastosowanie wymiarów z akordeonu
+                document.getElementById('btnApplyDimensions').onclick = () => {
+                    const mmW = Number(document.getElementById('tplWidthMM').value);
+                    const mmH = Number(document.getElementById('tplHeightMM').value);
+                    const pxW = Math.round(mmW * 300 / 25.4);
+                    const pxH = Math.round(mmH * 300 / 25.4);
+                    this.state.config.template.width = pxW;
+                    this.state.config.template.height = pxH;
+                    this.applyTemplateDimensions(pxW, pxH);
+                    this.queuePreview(0);
+                    this.showToast(`Zmieniono wymiary na ${pxW} × ${pxH} px (${mmW} × ${mmH} mm)`);
+                };
+
+                // Wybór i wgranie tła
+                document.getElementById('selectBackground').onchange = (e) => {
+                    this.state.config.template.background = e.target.value;
+                    this.queuePreview(0);
+                };
+
+                document.getElementById('btnUploadBgTrigger').onclick = () => {
+                    document.getElementById('inputUploadBg').click();
+                };
+
+                document.getElementById('inputUploadBg').onchange = async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const formData = new FormData();
+                    formData.append('background', file);
+                    try {
+                        this.log('Przesyłanie nowego pliku tła...');
+                        const res = await fetch('api/upload.php', { method: 'POST', body: formData });
+                        const data = await res.json();
+                        if (data.success && data.path) {
+                            this.state.config.template.background = data.path;
+                            const select = document.getElementById('selectBackground');
+                            const opt = document.createElement('option');
+                            opt.value = data.path;
+                            opt.textContent = file.name;
+                            opt.selected = true;
+                            select.appendChild(opt);
+                            this.queuePreview(0);
+                            this.showToast('Wgrano i zastosowano nowe tło!');
+                        } else {
+                            throw new Error(data.error || 'Błąd uploadu');
+                        }
+                    } catch (err) {
+                        this.reportError(err);
+                    }
+                };
+
+                // Dodawanie dynamicznego pola
+                // Bezpośrednie dodanie pola jednym kliknięciem - kursor od razu ląduje w polu tekstu!
+                document.getElementById('btnAddFieldBtn').onclick = () => {
+                    this.addTextField('Nowe Pole', 'Wpisz tekst...', '');
+                };
+
+                // Przycisk zębatki obok otwiera modal z gotowymi szablonami (np. przywrócenie Nicka lub Roli)
+                document.getElementById('btnOpenPresetsModal').onclick = () => {
+                    this.openModal('modalAddField');
+                };
+
+                // Klawisz Enter w polach modala zatwierdza dodanie
+                for (const inpId of ['newFieldName', 'newFieldDefault', 'newFieldKey']) {
+                    const inp = document.getElementById(inpId);
+                    if (inp) {
+                        inp.onkeydown = (e) => {
+                            if (e.key === 'Enter') {
+                                e.preventDefault();
+                                document.getElementById('btnConfirmAddField')?.click();
+                            }
+                        };
+                    }
+                }
+                document.getElementById('btnConfirmAddField').onclick = () => {
+                    const label = document.getElementById('newFieldName').value.trim();
+                    const defVal = document.getElementById('newFieldDefault').value.trim() || 'TEKST';
+                    const fKey = document.getElementById('newFieldKey').value.trim() || label.toLowerCase().replace(/[^a-z0-9_]/g, '_');
+
+                    if (!label) {
+                        alert('Podaj nazwę pola!');
+                        return;
+                    }
+
+                    this.addTextField(label, defVal, fKey);
+                    this.closeModal('modalAddField');
+                    document.getElementById('newFieldName').value = '';
+                    document.getElementById('newFieldDefault').value = '';
+                    document.getElementById('newFieldKey').value = '';
+                    this.showToast(`Dodano nowe pole "${label}"!`);
+                };
+
+                // Synchronizacja wiadomości z oknem A4
+                window.addEventListener('message', event => {
+                    if (event.origin !== window.location.origin || event.source !== this.a4Window ||
+                        event.data?.type !== 'idgen:print-settings' || !this.state) return;
+                    this.state.config.printSettings = structuredClone(event.data.settings);
+                    this.showToast('Zastosowano ustawienia A4.');
+                });
+
+                // Bindowanie wszystkich kontrolek formularza
+                for (const [id, key, property, , label] of this.controls) {
+                    const input = document.getElementById(id);
+                    if (!input) continue;
+
+                    input.addEventListener('input', () => {
+                        if (!this.ready || this.busy) return;
+                        let value = input.type === 'checkbox' ? input.checked :
+                            input.type === 'range' || input.type === 'number' ? Number(input.value) : input.value;
+
+                        if (input.type === 'number' && (input.value === '' || !Number.isFinite(value))) return;
+
+                        if (property === 'width' || property === 'height') {
+                            value = Math.max(IDGenEditor.MIN_ELEMENT_SIZE, value);
+                            input.value = value;
+                        }
+
+                        if (label) this.updateControlLabel(label, value);
+                        // Opcje kontrolki obrazka
+                        if (id === 'checkImgBorderGrad') document.getElementById('boxImgBorderGrad').style.display = input.checked ? 'grid' : 'none';
+                        if (id === 'checkImgBorderShadow') document.getElementById('boxImgBorderShadow').style.display = input.checked ? 'block' : 'none';
+
+                        this.queuePreview();
+                    });
+                }
+
+                for (const [hex, picker] of [
+                    ['hexImgBorderColor', 'pickerImgBorderColor'],
+                    ['hexImgBorderGrad2', 'pickerImgBorderGrad2'],
+                    ['hexImgBorderShadowColor', 'pickerImgBorderShadowColor']
+                ]) {
+                    const hexEl = document.getElementById(hex);
+                    const pickEl = document.getElementById(picker);
+                    if (hexEl && pickEl) {
+                        hexEl.addEventListener('input', event => {
+                            if (!/^#[0-9a-f]{6}$/i.test(event.target.value)) return;
+                            pickEl.value = event.target.value;
+                            pickEl.dispatchEvent(new Event('input'));
+                        });
+                    }
+                }
+
+                // Participant properties
+
+                document.getElementById('btnToggleLock').onclick = () => this.toggleLock(this.state.participant.id);
+                document.getElementById('btnPrev').onclick = () => this.selectParticipant(this.state.selectedIndex - 1);
+                document.getElementById('btnNext').onclick = () => this.selectParticipant(this.state.selectedIndex + 1);
+                document.getElementById('btnDownloadCurrent').onclick = () => this.export('single');
+                // Akcje generowania i pobierania robione są w edytorze A4 i na scenie
+                document.getElementById('btnViewA4').onclick = () => this.openA4Editor();
+                document.getElementById('btnSaveConfig').onclick = () => this.runOperation(async () => {
+                    await this.post('api/config.php', { action: 'save', ...this.state.payload() });
+                    this.log('Zapisano konfigurację w projekcie.');
+                    this.showToast('Zapisano szablon i dane w projekcie.');
+                });
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => { window.idgenStudio = new IDGenStudioApp(); });
+    </script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+# Zależności Node.js
+node_modules/
+
+# Pliki binarne i kompilacji
+idgen_cpp_engine
+*.o
+*.obj
+*.so
+*.dylib
+*.dll
+
+# Generated outputs and private save locks (existing history is unchanged).
+data/exports/
+data/.save.lock
+
+# Pliki tymczasowe / systemowe
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+*.bak.*
+*~
+#*#
+
+# Środowisko
+.direnv/
+.env.local
+dist/

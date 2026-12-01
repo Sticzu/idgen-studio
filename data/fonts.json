@@ -1,0 +1,23 @@
+{
+    "custom_69694e2aa25d6": {
+        "id": "custom_69694e2aa25d6",
+        "name": "celestia",
+        "file": "celestia.ttf",
+        "format": "ttf",
+        "addedAt": "2026-01-15 20:29:30"
+    },
+    "imfe_rm": {
+        "id": "imfe_rm",
+        "name": "IMFePIrm29P",
+        "file": "IMFePIrm29P.ttf",
+        "format": "ttf",
+        "addedAt": "2026-05-10 08:22:00"
+    },
+    "olivetti_typewriter": {
+        "id": "olivetti_typewriter",
+        "name": "zai Olivetti-Underwood Studio 21 Typewriter",
+        "file": "zai_Olivetti-Underwood_Studio_21_Typewriter.ttf",
+        "format": "ttf",
+        "addedAt": "2026-05-14 23:30:00"
+    }
+}

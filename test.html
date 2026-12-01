@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test</title>
+</head>
+<body>
+    <h1>Test JavaScript</h1>
+    <button id="testBtn">Kliknij mnie</button>
+    <div id="output"></div>
+    
+    <script>
+        console.log('Skrypt załadowany');
+        document.getElementById('testBtn').addEventListener('click', async function() {
+            console.log('Przycisk kliknięty');
+            document.getElementById('output').innerHTML = 'Wczytuję...';
+            
+            try {
+                const response = await fetch('api/participants.php?action=load');
+                const data = await response.json();
+                console.log('Dane:', data);
+                
+                if (data.success) {
+                    document.getElementById('output').innerHTML = 
+                        'Wczytano ' + data.participants.length + ' uczestników:<br>' +
+                        data.participants.map(p => p.nick).join('<br>');
+                } else {
+                    document.getElementById('output').innerHTML = 'Błąd: ' + data.error;
+                }
+            } catch (error) {
+                console.error('Błąd:', error);
+                document.getElementById('output').innerHTML = 'Błąd: ' + error.message;
+            }
+        });
+    </script>
+</body>
+</html>
