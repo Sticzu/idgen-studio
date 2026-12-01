@@ -1,8 +1,19 @@
 'use strict';
 
 const { app, BrowserWindow, dialog, session } = require('electron');
+const fs = require('fs');
 const path = require('path');
 const { startServer } = require('./server');
+
+if (process.platform === 'linux') {
+    if (process.env.IDGEN_USE_SANDBOX !== '1') {
+        app.commandLine.appendSwitch('no-sandbox');
+    }
+    app.commandLine.appendSwitch('disable-dev-shm-usage');
+    if (process.env.IDGEN_NO_GPU === '1') {
+        app.disableHardwareAcceleration();
+    }
+}
 
 let serviceOrigin;
 let mainWindow;
@@ -49,12 +60,14 @@ app.on('web-contents-created', (_event, contents) => {
 });
 
 async function createWindow() {
+    const iconPath = path.join(__dirname, 'img', 'icon.png');
     mainWindow = new BrowserWindow({
         width: 1440,
         height: 900,
         minWidth: 1100,
         minHeight: 700,
         title: 'IDGen Studio v0.3.0',
+        ...(fs.existsSync(iconPath) ? { icon: iconPath } : {}),
         backgroundColor: '#08090d',
         webPreferences: { ...webPreferences }
     });

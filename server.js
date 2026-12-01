@@ -426,6 +426,7 @@ function createRequestHandler() {
                     const cfg = readJsonFile(path.join(dataDir(), 'config.json'));
                     const db = readJsonFile(path.join(dataDir(), 'database.json'));
                     const visible = db.filter(p => !p.hidden).map(normalizeParticipant);
+                    fs.mkdirSync(exportsDir, { recursive: true });
                     const tempDir = fs.mkdtempSync(path.join(exportsDir, 'zip-job-'));
                     const pngs = await engine.generateAllPNGs(cfg, visible, tempDir);
                     const entries = pngs.map(p => ({
