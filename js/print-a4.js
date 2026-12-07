@@ -22,6 +22,7 @@ class PrintA4Generator {
         this.participants = [];
         this.pdfUrl = null;
         this.busy = false;
+        this.blankImagePath = '';
 
         // Elementy DOM
         this.pagesContainer = document.getElementById('pagesContainer');
@@ -75,6 +76,72 @@ class PrintA4Generator {
 
         for (const id of Object.values(this.fields)) {
             document.getElementById(id).addEventListener('change', () => this.generate());
+        }
+
+        const blankSelect = document.getElementById('blankImageSelect');
+        const blankUploadBtn = document.getElementById('blankImageUploadBtn');
+        const blankFileInput = document.getElementById('blankImageFileInput');
+        if (blankSelect && blankFileInput) {
+            blankSelect.addEventListener('change', () => {
+                if (blankSelect.value === '__custom__') {
+                    blankSelect.value = this.blankImagePath || '';
+                    blankFileInput.click();
+                    return;
+                }
+                this.setBlankImageSelection(blankSelect.value);
+                this.generate();
+            });
+            if (blankUploadBtn) {
+                blankUploadBtn.onclick = () => blankFileInput.click();
+            }
+            blankFileInput.addEventListener('change', async () => {
+                const file = blankFileInput.files?.[0];
+                blankFileInput.value = '';
+                if (!file) return;
+                await this.uploadBlankImage(file);
+            });
+        }
+    }
+
+    setBlankImageSelection(path) {
+        const clean = typeof path === 'string' ? path.trim() : '';
+        this.blankImagePath = clean;
+        const select = document.getElementById('blankImageSelect');
+        const uploadBtn = document.getElementById('blankImageUploadBtn');
+        if (!select) return;
+
+        if (clean && clean !== 'data/templates/blank_pony.png') {
+            let customOpt = select.querySelector('option[data-custom="1"]');
+            if (!customOpt) {
+                customOpt = document.createElement('option');
+                customOpt.dataset.custom = '1';
+                const triggerOpt = select.querySelector('option[value="__custom__"]');
+                select.insertBefore(customOpt, triggerOpt || null);
+            }
+            const label = clean.split('/').pop() || clean;
+            customOpt.value = clean;
+            customOpt.textContent = `Własny: ${label}`;
+        }
+        select.value = clean;
+        if (uploadBtn) {
+            uploadBtn.style.display = (clean && clean !== 'data/templates/blank_pony.png') ? 'inline-flex' : 'none';
+        }
+    }
+
+    async uploadBlankImage(file) {
+        if (this.busy) return;
+        this.setBusy(true);
+        try {
+            const formData = new FormData();
+            formData.append('file', file);
+            const data = await this.json('api/upload.php', { method: 'POST', body: formData });
+            if (!data.path) throw new Error('Serwer nie zwrócił ścieżki obrazka.');
+            this.setBlankImageSelection(data.path);
+            this.setBusy(false);
+            await this.generate();
+        } catch (error) {
+            this.setBusy(false);
+            this.error(error);
         }
     }
 
@@ -149,7 +216,7 @@ class PrintA4Generator {
 
             const settings = {
                 orientation: 'portrait', margin: 5, gap: 2, bleed: 0,
-                showCropMarks: true, blanks: 0, ...this.config.printSettings
+                showCropMarks: true, blanks: 0, blankImage: '', ...this.config.printSettings
             };
 
             for (const [key, id] of Object.entries(this.fields)) {
@@ -157,6 +224,7 @@ class PrintA4Generator {
                 if (input.type === 'checkbox') input.checked = settings[key];
                 else input.value = settings[key];
             }
+            this.setBlankImageSelection(settings.blankImage || '');
 
             this.setBusy(false);
             await this.generate();
@@ -174,12 +242,13 @@ class PrintA4Generator {
             settings[key] = input.type === 'checkbox' ? input.checked :
                 input.tagName === 'SELECT' ? input.value : Number(input.value);
         }
+        settings.blankImage = this.blankImagePath || '';
         return settings;
     }
 
     setBusy(busy) {
         this.busy = busy;
-        for (const id of [...Object.values(this.fields), 'regenerateBtn', 'autoOptimizeBtn']) {
+        for (const id of [...Object.values(this.fields), 'blankImageSelect', 'blankImageUploadBtn', 'regenerateBtn', 'autoOptimizeBtn']) {
             const el = document.getElementById(id);
             if (el) el.disabled = busy || !this.config;
         }
@@ -328,6 +397,18 @@ class PrintA4Generator {
         const startY_mm = (pageH_mm - gridH_mm) / 2;
 
         let itemIndex = 0;
+        let blankPreviewPromise = null;
+        const getBlankPreviewUrl = () => {
+            if (!blankPreviewPromise) {
+                const blankParticipant = {
+                    id: '_blank',
+                    nick: '',
+                    ...(this.settings.blankImage ? { cutie_mark_image_path: this.settings.blankImage } : {})
+                };
+                blankPreviewPromise = this.fetchCardPreviewUrl(blankParticipant);
+            }
+            return blankPreviewPromise;
+        };
 
         for (let pageNum = 0; pageNum < totalPages; pageNum++) {
             const page = document.createElement('div');
@@ -365,6 +446,10 @@ class PrintA4Generator {
                     // Natychmiastowe podstawienie gotowego obrazu wyrenderowanego przez jądro silnika:
                     if (!isBlank && fileMap.has(String(participant.id))) {
                         img.src = fileMap.get(String(participant.id));
+                    } else if (isBlank) {
+                        getBlankPreviewUrl().then(url => {
+                            if (url) img.src = url;
+                        });
                     } else {
                         this.renderCardToImage(participant, img);
                     }
@@ -398,10 +483,7 @@ class PrintA4Generator {
         }
     }
 
-    /**
-     * Renderuje kartę do <img> za pomocą endpointu api/preview.php
-     */
-    async renderCardToImage(participant, imgElement) {
+    async fetchCardPreviewUrl(participant) {
         try {
             const res = await fetch('api/preview.php', {
                 method: 'POST',
@@ -410,11 +492,20 @@ class PrintA4Generator {
             });
             if (res.ok) {
                 const blob = await res.blob();
-                imgElement.src = URL.createObjectURL(blob);
+                return URL.createObjectURL(blob);
             }
         } catch (e) {
             console.warn('Nie udało się wyrenderować podglądu karty:', e);
         }
+        return null;
+    }
+
+    /**
+     * Renderuje kartę do <img> za pomocą endpointu api/preview.php
+     */
+    async renderCardToImage(participant, imgElement) {
+        const url = await this.fetchCardPreviewUrl(participant);
+        if (url) imgElement.src = url;
     }
 
     addCropMarks(page, cellX, cellY, cellW, cellH, idW, idH, bleed) {

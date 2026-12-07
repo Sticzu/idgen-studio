@@ -259,6 +259,68 @@
             background: rgba(255, 255, 255, 0.08);
         }
 
+        .participants-search {
+            padding: 8px;
+            border-bottom: 1px solid var(--border-subtle);
+            flex-shrink: 0;
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .participants-search input {
+            width: 100%;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            color: #fff;
+            font-size: 12px;
+            padding: 6px 26px 6px 9px;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .participants-search input:focus {
+            border-color: var(--accent-glow);
+            box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.18);
+        }
+
+        .participants-search input::placeholder {
+            color: var(--text-dim);
+        }
+
+        .participants-search-clear {
+            position: absolute;
+            right: 13px;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 12px;
+            line-height: 1;
+            padding: 2px 4px;
+            border-radius: 4px;
+            display: none;
+        }
+
+        .participants-search-clear.visible {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .participants-search-clear:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .participants-empty {
+            padding: 18px 10px;
+            text-align: center;
+            font-size: 12px;
+            color: var(--text-dim);
+        }
+
         .participants-list {
             flex: 1;
             overflow-y: auto;
@@ -869,6 +931,10 @@
                 <span>Uczestnicy (<strong id="badgeCount">0</strong>)</span>
                 <button class="toggle-btn" id="btnCollapseLeft" title="Zwiń listę uczestników">◀ Zwiń</button>
             </div>
+            <div class="participants-search">
+                <input type="search" id="participantSearchInput" placeholder="Szukaj nicku..." autocomplete="off" aria-label="Szukaj nicku">
+                <button type="button" class="participants-search-clear" id="participantSearchClear" title="Wyczyść wyszukiwanie">✕</button>
+            </div>
             <div class="participants-list" id="participantsList"></div>
         </div>
 
@@ -1262,6 +1328,27 @@
                         <label class="checkbox-label"><input type="checkbox" id="wizFieldImage" checked> Ramka ze zdjęciem / Avatar</label>
                         <label class="checkbox-label"><input type="checkbox" id="wizFieldRole" checked> Status / Rola (`text_uczestnik`)</label>
                         <label class="checkbox-label"><input type="checkbox" id="wizFieldMultiplier" checked> Nakładka retro (papierowy multiplier)</label>
+                    </div>
+                </div>
+
+                <!-- KROK 5: Grafika zastępcza (głowa kucyka z pytajnikiem) -->
+                <div class="sub-box">
+                    <div class="sub-title">5. Grafika zastępcza (głowa kucyka z pytajnikiem)</div>
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <div style="display:flex; gap:10px; align-items:center; background:rgba(0,0,0,0.3); padding:8px; border-radius:var(--radius-sm); border:1px solid var(--border-subtle);">
+                            <img id="wizFallbackImageThumb" src="data/templates/blank_pony.png" style="width:52px; height:52px; object-fit:contain; background:#1f2433; border-radius:4px; border:1px solid #444;" alt="Grafika kucyka">
+                            <div style="flex:1; min-width:0;">
+                                <div style="font-size:11px; font-weight:700; color:#fff;">Obrazek zastępczy</div>
+                                <div style="font-size:10px; color:var(--text-muted); word-break:break-all;" id="wizFallbackImagePath">data/templates/blank_pony.png</div>
+                            </div>
+                            <button type="button" class="btn" id="btnWizPickFallbackImg" style="font-size:11px; padding:5px 10px; flex-shrink:0;">📁 Zmień...</button>
+                            <button type="button" class="btn" id="btnWizResetFallbackImg" style="font-size:11px; padding:5px 8px; flex-shrink:0;" title="Przywróć domyślnego kucyka">↺</button>
+                            <input type="file" id="wizFallbackImgInput" accept="image/png,image/jpeg,image/webp,image/svg+xml" style="display:none">
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:6px; font-size:12px;">
+                            <label class="checkbox-label"><input type="checkbox" id="wizFallbackForNoImage" checked> Pokazuj tę grafikę na identyfikatorach bez obrazka</label>
+                            <label class="checkbox-label"><input type="checkbox" id="wizFallbackForBlanks"> Pokazuj tę grafikę na blankach (<code>_blank</code>)</label>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -2029,7 +2116,18 @@
                         this.json('api/participants.php?action=load'),
                         this.json('api/fonts.php?action=list')
                     ]);
-                    this.state = new IDGenEditor.EditorState(config, data.participants || []);
+                    const loadedParticipants = data.participants || [];
+                    const hasBlank = loadedParticipants.some(p => p && p.id === '_blank');
+                    const blankImage = typeof config.printSettings?.blankImage === 'string' ? config.printSettings.blankImage.trim() : '';
+                    const blankTemplate = {
+                        id: '_blank',
+                        nick: '',
+                        fullname: 'Wzór blanku (bez nicku)',
+                        isBlankTemplate: true,
+                        ...(blankImage ? { cutie_mark_image_path: blankImage } : {})
+                    };
+                    const allParticipants = hasBlank ? loadedParticipants : [blankTemplate, ...loadedParticipants];
+                    this.state = new IDGenEditor.EditorState(config, allParticipants);
                     const rawFonts = Object.values(fonts.fonts || {});
                     const uniqueNames = new Set();
                     for (const f of rawFonts) {
@@ -2045,7 +2143,10 @@
                     document.getElementById('badgeCount').textContent = this.state.participants.length;
                     this.renderParticipantsList();
 
-                    if (this.state.participant) this.selectParticipant(0);
+                    if (this.state.participant) {
+                        const firstReal = this.state.participants.findIndex(p => !p.isBlankTemplate);
+                        this.selectParticipant(firstReal >= 0 ? firstReal : 0);
+                    }
                     this.updateButtons();
                     this.log(`IDGen Studio gotowe. Wczytano ${this.state.participants.length} uczestników.`);
                 } catch (error) {
@@ -2130,8 +2231,27 @@
 
             renderParticipantsList() {
                 const list = document.getElementById('participantsList');
+                const searchInput = document.getElementById('participantSearchInput');
+                const clearBtn = document.getElementById('participantSearchClear');
+                const badgeCount = document.getElementById('badgeCount');
+                const rawQuery = searchInput ? searchInput.value : '';
+                const query = rawQuery.trim().toLowerCase();
+                if (clearBtn) clearBtn.classList.toggle('visible', rawQuery.length > 0);
+
                 list.replaceChildren();
+                const total = this.state.participants.length;
+                let matched = 0;
+
                 this.state.participants.forEach((participant, index) => {
+                    const isBlankEntry = Boolean(participant.isBlankTemplate || participant.id === '_blank');
+                    const displayNick = isBlankEntry ? '_blank' : (participant.nick || 'Bez nicku');
+                    if (query) {
+                        const nickText = String(displayNick).toLowerCase();
+                        const fullText = String(participant.fullname || '').toLowerCase();
+                        const idText = String(participant.id || '').toLowerCase();
+                        if (!nickText.includes(query) && !fullText.includes(query) && !idText.includes(query)) return;
+                    }
+                    matched++;
                     const card = document.createElement('div');
                     card.className = `participant-card${index === this.state.selectedIndex ? ' active' : ''}`;
                     const lock = document.createElement('button');
@@ -2152,7 +2272,7 @@
                     info.className = 'p-info';
                     const nick = document.createElement('div');
                     nick.className = 'p-nick';
-                    nick.textContent = participant.nick || 'Bez nicku';
+                    nick.textContent = displayNick;
                     const fullname = document.createElement('div');
                     fullname.className = 'p-sub';
                     fullname.textContent = participant.fullname || 'Uczestnik';
@@ -2167,6 +2287,16 @@
                     card.onclick = () => { if (!this.busy) this.selectParticipant(index); };
                     list.appendChild(card);
                 });
+
+                if (badgeCount) {
+                    badgeCount.textContent = query ? `${matched}/${total}` : String(total);
+                }
+                if (matched === 0) {
+                    const empty = document.createElement('div');
+                    empty.className = 'participants-empty';
+                    empty.textContent = query ? 'Brak pasujących nicków.' : 'Brak uczestników.';
+                    list.appendChild(empty);
+                }
             }
 
             assetUrl(path) {
@@ -2762,7 +2892,7 @@
                     exportedAt: new Date().toISOString(),
                     template: this.state.config.template,
                     printSettings: this.state.config.printSettings || {
-                        orientation: "portrait", bleed: 0, margin: 5, gap: 2, showCropMarks: true, blanks: 0
+                        orientation: "portrait", bleed: 0, margin: 5, gap: 2, showCropMarks: true, blanks: 0, blankImage: ""
                     }
                 };
                 const blob = new Blob([JSON.stringify(templateData, null, 2)], { type: 'application/json' });
@@ -2825,6 +2955,17 @@
 
                 // Baza uczestników
                 document.getElementById('wizJsonCount').textContent = this.state.participants.length;
+
+                // Grafika zastępcza (głowa kucyka)
+                const ps = this.state.config.printSettings || {};
+                const fallbackPath = (typeof ps.fallbackImage === 'string' && ps.fallbackImage.trim())
+                    ? ps.fallbackImage.trim()
+                    : 'data/templates/blank_pony.png';
+                this._wizPendingFallback = fallbackPath;
+                document.getElementById('wizFallbackImagePath').textContent = fallbackPath;
+                document.getElementById('wizFallbackImageThumb').src = fallbackPath;
+                document.getElementById('wizFallbackForNoImage').checked = ps.fallbackForMissing !== false;
+                document.getElementById('wizFallbackForBlanks').checked = Boolean(ps.blankImage && String(ps.blankImage).trim());
 
                 // Generowanie promptu AI
                 const elem = this.state.elements;
@@ -2947,7 +3088,9 @@ Wymagania:
                         const text = await file.text();
                         const parsed = JSON.parse(text);
                         if (!Array.isArray(parsed) || parsed.length === 0) throw new Error('Plik musi zawierać niepustą tablicę JSON!');
-                        this.state.participants = parsed;
+                        const normalized = parsed.map(p => (p && typeof p === 'object' && !p.cutie_mark_image_path && !p.photo_path && !p.new_photo_name && p.id !== '_blank')
+                            ? { ...p, cutie_mark_image_path: 'data/templates/blank_pony.png' } : p);
+                        this.state.participants = normalized;
                         document.getElementById('badgeCount').textContent = parsed.length;
                         document.getElementById('wizJsonCount').textContent = parsed.length;
                         this.renderParticipantsList();
@@ -2982,7 +3125,9 @@ Wymagania:
                         const val = document.getElementById('wizPasteJsonArea').value.trim();
                         const pasted = JSON.parse(val);
                         if (!Array.isArray(pasted) || pasted.length === 0) throw new Error('Wklejona zawartość musi być niepustą tablicą JSON!');
-                        this.state.participants = pasted;
+                        const normalizedPasted = pasted.map(p => (p && typeof p === 'object' && !p.cutie_mark_image_path && !p.photo_path && !p.new_photo_name && p.id !== '_blank')
+                            ? { ...p, cutie_mark_image_path: 'data/templates/blank_pony.png' } : p);
+                        this.state.participants = normalizedPasted;
                         document.getElementById('badgeCount').textContent = pasted.length;
                         document.getElementById('wizJsonCount').textContent = pasted.length;
                         this.renderParticipantsList();
@@ -2997,6 +3142,37 @@ Wymagania:
                 document.getElementById('btnWizCopyPrompt').onclick = () => {
                     navigator.clipboard.writeText(document.getElementById('wizAgentPromptArea').value);
                     this.showToast('Skopiowano prompt dla Agenta AI do schowka!');
+                };
+
+                // Wybór grafiki zastępczej (kucyk z pytajnikiem) w konfiguratorze
+                document.getElementById('btnWizPickFallbackImg').onclick = () => {
+                    document.getElementById('wizFallbackImgInput').click();
+                };
+                document.getElementById('btnWizResetFallbackImg').onclick = () => {
+                    this._wizPendingFallback = 'data/templates/blank_pony.png';
+                    document.getElementById('wizFallbackImagePath').textContent = this._wizPendingFallback;
+                    document.getElementById('wizFallbackImageThumb').src = this._wizPendingFallback;
+                };
+                document.getElementById('wizFallbackImgInput').onchange = async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const formData = new FormData();
+                    formData.append('file', file);
+                    try {
+                        const res = await fetch('api/upload.php', { method: 'POST', body: formData });
+                        const data = await res.json();
+                        if (data.success && data.path) {
+                            this._wizPendingFallback = data.path;
+                            document.getElementById('wizFallbackImagePath').textContent = data.path;
+                            document.getElementById('wizFallbackImageThumb').src = data.path;
+                            this.showToast('Wczytano nową grafikę zastępczą!');
+                        } else {
+                            throw new Error(data.error || 'Błąd uploadu');
+                        }
+                    } catch (err) {
+                        this.reportError(err);
+                    }
+                    e.target.value = '';
                 };
 
                 // Zastosowanie konfiguratora
@@ -3014,6 +3190,24 @@ Wymagania:
                     // Opcje pól
                     if (this.state.elements.multiplier) {
                         this.state.elements.multiplier.enabled = document.getElementById('wizFieldMultiplier').checked;
+                    }
+
+                    // Opcje grafiki zastępczej (kucyk z pytajnikiem)
+                    const fallbackPath = this._wizPendingFallback || 'data/templates/blank_pony.png';
+                    const forMissing = document.getElementById('wizFallbackForNoImage').checked;
+                    const forBlanks = document.getElementById('wizFallbackForBlanks').checked;
+                    this.state.config.printSettings = {
+                        orientation: 'portrait', bleed: 0, margin: 5, gap: 2, showCropMarks: true, blanks: 0,
+                        ...(this.state.config.printSettings || {}),
+                        fallbackImage: fallbackPath,
+                        fallbackForMissing: forMissing,
+                        blankImage: forBlanks ? fallbackPath : ''
+                    };
+                    const blankEntry = this.state.participants.find(p => p.isBlankTemplate || p.id === '_blank');
+                    if (blankEntry) {
+                        if (forBlanks) blankEntry.cutie_mark_image_path = fallbackPath;
+                        else delete blankEntry.cutie_mark_image_path;
+                        this.renderParticipantsList();
                     }
 
                     this.applyTemplateDimensions(pxW, pxH);
@@ -3126,6 +3320,14 @@ Wymagania:
                     if (event.origin !== window.location.origin || event.source !== this.a4Window ||
                         event.data?.type !== 'idgen:print-settings' || !this.state) return;
                     this.state.config.printSettings = structuredClone(event.data.settings);
+                    const blankEntry = this.state.participants.find(p => p.isBlankTemplate || p.id === '_blank');
+                    if (blankEntry) {
+                        const nextImg = typeof event.data.settings?.blankImage === 'string' ? event.data.settings.blankImage.trim() : '';
+                        if (nextImg) blankEntry.cutie_mark_image_path = nextImg;
+                        else delete blankEntry.cutie_mark_image_path;
+                        this.renderParticipantsList();
+                        if (this.state.participant === blankEntry) this.requestPreview();
+                    }
                     this.showToast('Zastosowano ustawienia A4.');
                 });
 
@@ -3171,7 +3373,27 @@ Wymagania:
                     }
                 }
 
-                // Participant properties
+                // Participant search & properties
+                const searchInput = document.getElementById('participantSearchInput');
+                const searchClear = document.getElementById('participantSearchClear');
+                if (searchInput) {
+                    searchInput.addEventListener('input', () => {
+                        if (this.state) this.renderParticipantsList();
+                    });
+                    searchInput.addEventListener('keydown', event => {
+                        if (event.key === 'Escape' && searchInput.value) {
+                            searchInput.value = '';
+                            if (this.state) this.renderParticipantsList();
+                        }
+                    });
+                }
+                if (searchClear && searchInput) {
+                    searchClear.onclick = () => {
+                        searchInput.value = '';
+                        searchInput.focus();
+                        if (this.state) this.renderParticipantsList();
+                    };
+                }
 
                 document.getElementById('btnToggleLock').onclick = () => this.toggleLock(this.state.participant.id);
                 document.getElementById('btnPrev').onclick = () => this.selectParticipant(this.state.selectedIndex - 1);

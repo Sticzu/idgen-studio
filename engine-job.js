@@ -19,7 +19,11 @@ async function run(input) {
     const dir = fs.mkdtempSync(path.join(exportsDir, 'job-'));
     const url = file => `/data/exports/${path.basename(dir)}/${encodeURIComponent(path.basename(file))}`;
     try {
-        const pngs = action !== 'pdf' ? await engine.generateAllPNGs(config, participants, dir) : [];
+        const hasVisible = participants.some(p => p && typeof p === 'object' && !Array.isArray(p) && !p.hidden);
+        const blanks = Number(config.printSettings?.blanks) || 0;
+        const pngs = action !== 'pdf' && (hasVisible || action !== 'all' || blanks <= 0)
+            ? await engine.generateAllPNGs(config, participants, dir)
+            : [];
         const pdf = ['all', 'pdf'].includes(action) ? await engine.generateA4PDF(config, participants, path.join(dir, 'identyfikatory_A4.pdf'), dir) : null;
         return {success: true, files: pngs.map(p => ({id: p.id, file: p.file, url: url(p.path || p.file)})), ...(pdf ? {pdfUrl: url(pdf.path || path.join(dir, 'identyfikatory_A4.pdf')), pages: pdf.pages, pdfSize: pdf.size} : {})};
     } catch (e) {

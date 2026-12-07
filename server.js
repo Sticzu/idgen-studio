@@ -25,8 +25,17 @@ function normalizeParticipant(p) {
     const photo = p.cutie_mark_image_path ?? p.photo_path ?? p.new_photo_name ?? '';
     const norm = { ...p };
     norm.cutie_mark_image_path = photo;
-    if (norm.cutie_mark_image_path && !norm.cutie_mark_image_path.startsWith('uploads/')) {
+    if (norm.cutie_mark_image_path &&
+        !norm.cutie_mark_image_path.startsWith('uploads/') &&
+        !norm.cutie_mark_image_path.startsWith('data/templates/') &&
+        !norm.cutie_mark_image_path.startsWith('/data/templates/')) {
         norm.cutie_mark_image_path = 'uploads/' + path.basename(norm.cutie_mark_image_path);
+    }
+    if (!norm.cutie_mark_image_path && p.id !== '_blank' && !p.isBlankTemplate) {
+        const fallback = path.join(dataDir(), 'templates', 'blank_pony.png');
+        if (fs.existsSync(fallback)) {
+            norm.cutie_mark_image_path = 'data/templates/blank_pony.png';
+        }
     }
     norm.nick = norm.nick ?? norm.fullname ?? '';
     norm.vip = norm.vip ?? 'Nie';

@@ -333,6 +333,26 @@ test('PDF pagination is exact at capacity and one over, including landscape blee
     near(Number(media[2]), 210 * 72 / 25.4);
     const blankOnly = await generateA4PDF(cfg, [], path.join(dir, 'blank.pdf'));
     assert.equal(blankOnly.pages, 1);
+
+    const refImg = png(dir, 'ref.png', 100, 100, ctx => {
+        ctx.fillStyle = '#2563eb';
+        ctx.fillRect(0, 0, 100, 100);
+    });
+    const refCfg = config(1134, 720, { image: { x: 100, y: 100, width: 200, height: 200, showBorder: false } });
+    refCfg.printSettings = { orientation: 'landscape', blanks: 1, blankImage: '' };
+    const withoutRef = await generateA4PDF(refCfg, [], path.join(dir, 'blank-no-ref.pdf'));
+    refCfg.printSettings.blankImage = refImg;
+    const withRef = await generateA4PDF(refCfg, [], path.join(dir, 'blank-with-ref.pdf'));
+    assert.equal(withRef.pages, 1);
+    assert.equal(fs.readFileSync(withoutRef.path).equals(fs.readFileSync(withRef.path)), false);
+
+    // Fallback image toggle for regular participants without own image
+    const pCfg = config(1134, 720, { image: { x: 100, y: 100, width: 200, height: 200, showBorder: false } });
+    pCfg.printSettings = { fallbackImage: refImg, fallbackForMissing: true };
+    const cardWithFallback = (await renderSingleCard(pCfg, { id: 'p1', nick: 'Test' })).toBuffer('image/png');
+    pCfg.printSettings.fallbackForMissing = false;
+    const cardWithoutFallback = (await renderSingleCard(pCfg, { id: 'p1', nick: 'Test', cutie_mark_image_path: refImg })).toBuffer('image/png');
+    assert.equal(cardWithFallback.equals(cardWithoutFallback), false);
 });
 
 test('invalid inputs fail explicitly and asset failures never leave a PDF', async t => {

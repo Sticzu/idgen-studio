@@ -104,6 +104,15 @@ test('render-js action single and action pdf work deterministically', async () =
     const pdfData = await pdfRes.json();
     assert.equal(pdfData.success, true);
     assert.ok(pdfData.pdfUrl);
+
+    const blanksConfig = structuredClone(config);
+    blanksConfig.printSettings = { ...(blanksConfig.printSettings || {}), blanks: 2 };
+    const blanksRes = await json('/api/render-js.php?action=all', { config: blanksConfig, participants: [] });
+    assert.equal(blanksRes.status, 200);
+    const blanksData = await blanksRes.json();
+    assert.equal(blanksData.success, true);
+    assert.equal(blanksData.files.length, 0);
+    assert.ok(blanksData.pdfUrl);
 });
 
 test('download a4pdf returns binary application/pdf', async () => {

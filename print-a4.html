@@ -412,7 +412,14 @@
         
         <div class="toolbar-group">
             <label for="blanksInput">Blanki:</label>
-            <input type="number" id="blanksInput" value="0" min="0" max="100" step="1" title="Puste identyfikatory do ręcznego wpisania">
+            <input type="number" id="blanksInput" value="0" min="0" max="999" step="1" title="Liczba pustych identyfikatorów (bez nicku) do zmieszczenia na arkuszach">
+            <select id="blankImageSelect" title="Obrazek dla blanków">
+                <option value="">Brak obrazka</option>
+                <option value="data/templates/blank_pony.png">Referencyjny (blank_pony.png)</option>
+                <option value="__custom__">Własny obrazek...</option>
+            </select>
+            <button type="button" class="btn-secondary" id="blankImageUploadBtn" title="Wgraj własny obrazek referencyjny dla blanków" style="display:none;">🖼️ Zmień</button>
+            <input type="file" id="blankImageFileInput" accept="image/*" style="display:none;">
         </div>
         
         <div class="toolbar-divider"></div>

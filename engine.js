@@ -423,7 +423,21 @@ async function renderSingleCard(config, participant) {
         const radius = number(cfg.borderRadius, 0, 'Image border radius', 0);
         const fit = cfg.objectFit ?? 'contain';
         if (!['contain', 'cover'].includes(fit)) throw new Error(`Invalid image fit: ${fit}`);
-        const rawImage = participant.cutie_mark_image_path ?? participant.photo_path ?? participant.new_photo_name;
+        const isBlankCard = participant.id === '_blank' || String(participant.id || '').startsWith('blank-');
+        const fallbackImg = typeof config.printSettings?.fallbackImage === 'string' && config.printSettings.fallbackImage.trim()
+            ? config.printSettings.fallbackImage.trim()
+            : 'data/templates/blank_pony.png';
+        let rawImage = participant.cutie_mark_image_path ?? participant.photo_path ?? participant.new_photo_name;
+        if (!isBlankCard) {
+            const isDefaultPony = rawImage === 'data/templates/blank_pony.png' || rawImage === '/data/templates/blank_pony.png' || rawImage === fallbackImg;
+            if (config.printSettings?.fallbackForMissing === false && isDefaultPony) {
+                rawImage = '';
+            } else if (!rawImage && config.printSettings?.fallbackForMissing === true) {
+                rawImage = fallbackImg;
+            } else if (isDefaultPony && fallbackImg) {
+                rawImage = fallbackImg;
+            }
+        }
         if (rawImage) {
             const img = await imageFrom(rawImage, 'Participant image');
             const scale = (fit === 'contain' ? Math.min : Math.max)(area.width / img.width, area.height / img.height);
@@ -544,13 +558,14 @@ function calculateA4Layout(config) {
     const margin = number(settings.margin, 5, 'Page margin', 0);
     const gap = number(settings.gap, 2, 'Card gap', 0);
     const bleed = number(settings.bleed, 0, 'Bleed', 0);
-    const cardWidthMM = tmpl.width * 25.4 / 300;
-    const cardHeightMM = tmpl.height * 25.4 / 300;
+    const dpi = number(settings.dpi, 300, 'DPI', 1);
+    const cardWidthMM = tmpl.width * 25.4 / dpi;
+    const cardHeightMM = tmpl.height * 25.4 / dpi;
     const cellWidthMM = cardWidthMM + bleed * 2;
     const cellHeightMM = cardHeightMM + bleed * 2;
     const columns = Math.floor((pageWidthMM - margin * 2 + gap + 1e-9) / (cellWidthMM + gap));
     const rows = Math.floor((pageHeightMM - margin * 2 + gap + 1e-9) / (cellHeightMM + gap));
-    if (columns < 1 || rows < 1) throw new Error('Template does not fit on A4 at 300 DPI with these print settings');
+    if (columns < 1 || rows < 1) throw new Error('Template does not fit on A4 at ' + dpi + ' DPI with these print settings');
     const usedWidth = columns * cellWidthMM + (columns - 1) * gap;
     const usedHeight = rows * cellHeightMM + (rows - 1) * gap;
     return {
@@ -564,8 +579,15 @@ async function generateA4PDF(config, participants, outputPath = null, outputDir 
     const layout = calculateA4Layout(config);
     const blanks = number(config.printSettings?.blanks, 0, 'Blank count', 0);
     if (!Number.isInteger(blanks)) throw new Error('Blank count must be an integer');
+    const blankImage = typeof config.printSettings?.blankImage === 'string'
+        ? config.printSettings.blankImage.trim()
+        : '';
     const visible = visibleParticipants(participants, blanks > 0);
-    const cards = visible.concat(Array.from({ length: blanks }, (_, i) => ({ id: `blank-${i + 1}`, nick: '' })));
+    const cards = visible.concat(Array.from({ length: blanks }, () => ({
+        id: '_blank',
+        nick: '',
+        ...(blankImage ? { cutie_mark_image_path: blankImage } : {})
+    })));
     const directory = outputPath ? path.dirname(path.resolve(outputPath)) : outputDirectory(outputDir);
     fs.mkdirSync(directory, { recursive: true });
     const targetPath = outputPath ? path.resolve(outputPath) : path.join(directory, 'identyfikatory_A4.pdf');

@@ -110,9 +110,12 @@
                     delete p.elements;
                 }
             }
+            const exportParticipants = single && this.participant
+                ? [this.participant]
+                : this.participants.filter(p => !p?.isBlankTemplate);
             return clone({
                 config: this.config,
-                participants: single && this.participant ? [this.participant] : this.participants
+                participants: exportParticipants
             });
         }
     }
