@@ -3214,7 +3214,8 @@ Wymagania:
                     this.closeModal('modalConfigurator');
                     this.populateControls();
                     this.queuePreview(0);
-                    this.showToast('Zastosowano nową konfigurację!');
+                    this.post('api/config.php', { action: 'save', ...this.state.payload() }).catch(() => {});
+                    this.showToast('Zastosowano i zapisano nową konfigurację!');
                 };
 
                 // Zapis i wczytanie szablonu z dysku

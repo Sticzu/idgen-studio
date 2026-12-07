@@ -235,7 +235,7 @@ class PrintA4Generator {
     }
 
     readSettings() {
-        const settings = {};
+        const settings = { ...(this.config?.printSettings || {}) };
         for (const [key, id] of Object.entries(this.fields)) {
             const input = document.getElementById(id);
             if (!input.checkValidity()) throw new Error(`Nieprawidłowe ustawienie: ${key}`);
@@ -305,10 +305,10 @@ class PrintA4Generator {
         await new Promise(r => requestAnimationFrame(() => setTimeout(r, 25)));
 
         try {
-            const settings = this.readSettings();
-            this.settings = settings;
             this.refreshFromEditor();
             this.populateParticipants();
+            const settings = this.readSettings();
+            this.settings = settings;
             this.config.printSettings = settings;
 
             this.updatePrintStyles();
