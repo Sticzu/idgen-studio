@@ -3348,6 +3348,7 @@ Wymagania:
                             input.value = value;
                         }
 
+                        this.state.setElementProperty(key, property, value);
                         if (label) this.updateControlLabel(label, value);
                         // Opcje kontrolki obrazka
                         if (id === 'checkImgBorderGrad') document.getElementById('boxImgBorderGrad').style.display = input.checked ? 'grid' : 'none';
